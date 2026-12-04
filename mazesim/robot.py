@@ -5,7 +5,9 @@ Each side's speed follows its commanded speed with a first-order lag:
 accel_tau while driving, coast_tau when the PWM is 0 (the motors coast). The
 commanded speed comes from the measured speed line. Rotating on the spot, the
 left side can be made to get further than the right (rotation_left_gain), the
-skid asymmetry that made the robot slide sideways in a half turn.
+skid asymmetry that made the robot slide sideways in a half turn. Backing
+(both sides backward) scales the speed by reverse_speed_gain, since the speed
+line is measured forward only.
 """
 from __future__ import annotations
 
@@ -40,6 +42,9 @@ def step(state: RobotState, left_pwm: int, left_dir: int, right_pwm: int, right_
     """Advances the robot by dt seconds under one motor command."""
     tl = pwm_to_speed(left_pwm, p) * (1 if left_dir == FORWARD else -1)
     tr = pwm_to_speed(right_pwm, p) * (1 if right_dir == FORWARD else -1)
+    if left_dir == BACKWARD and right_dir == BACKWARD:
+        tl *= p.reverse_speed_gain
+        tr *= p.reverse_speed_gain
     vl = _approach(state.v_left, tl, p.accel_tau if left_pwm else p.coast_tau, dt)
     vr = _approach(state.v_right, tr, p.accel_tau if right_pwm else p.coast_tau, dt)
 

@@ -18,3 +18,5 @@ adding a new line, not by editing the old one.
 | 2026-11-21 | No firmware in this repository, and nothing that needs it, until the course project's firmware is finished | It is still changing; a copy now would soon be out of date |
 | 2026-11-21 | `main` is protected: pull requests only, green CI and one approval to merge | Both of us, and our AI agents, follow the same review process |
 | 2026-11-21 | Dependabot checks GitHub Actions and Python dependencies monthly, grouped into one pull request each | Pinned versions do not update themselves; monthly keeps the noise down |
+| 2026-12-04 | The track follows *Ban- och tävlingsspecifikation* ver 1.0 (2026-11-30) instead of 0.1 | The final version: an ~8 cm start/finish line, the object 20 cm from the end wall, an 8 cm T cross bar 5 cm before it |
+| 2026-12-04 | Backing gets its own speed factor (`reverse_speed_gain`, 1.0 until B6) instead of the forward speed line | The firmware backs out of the goal's dead end in every profile since 2026-12-03, and backward speed was never measured |

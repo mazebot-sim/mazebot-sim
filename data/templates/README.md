@@ -1,7 +1,7 @@
 # Templates
 
 Empty measurement files for the level 1 measurements in
-[`../PROTOCOL.md`](../PROTOCOL.md): the columns, and the rows already laid
+[`../PROTOCOL.md`](../PROTOCOL.md), plus B6, C1 and S3 from the later ones: the columns, and the rows already laid
 out where the protocol fixes them (each PWM, each distance, each run). Only
 the numbers are missing.
 

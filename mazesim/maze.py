@@ -1,4 +1,5 @@
-"""Random mazes that follow the competition's track rules (ver 0.1):
+"""Random mazes that follow the competition's track rules (Ban- och tävlingsspecifikation
+ver 1.0, 2026-11-30, reviewed, not yet signed as approved):
 
 - corridors one cell (40 cm) wide, only 90 degree turns, no rooms [2.9, 2.10]
 - no loops [2.8]: the open passages form a spanning tree of the cells
@@ -14,6 +15,14 @@ import random
 from dataclasses import dataclass, field
 
 CELL = 0.40  # metres, corridor width [2.9]
+
+# Tape and goal, from ver 1.0 (figures 1 and 2). Not placed in the maze yet:
+# that is the milestone 1 task "goal table and T in the maze".
+START_LINE_LENGTH = 0.08   # start/finish line across the entrance, centred, ~8 cm
+                           # long: narrower than the ~11 cm tape sensor [2.6, figure 1]
+T_BAR_WIDTH = 0.08         # the goal T's cross bar, centred between the walls [3.4, figure 2]
+T_TO_OBJECT = 0.05         # cross bar to the object, the fork's length [3.6]
+OBJECT_FROM_END = 0.20     # end wall to the object; it is as far from all three walls [3.3, figure 2]
 
 N, E, S, W = "N", "E", "S", "W"
 STEP = {N: (0, 1), E: (1, 0), S: (0, -1), W: (-1, 0)}

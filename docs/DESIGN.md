@@ -41,7 +41,9 @@ time. Walls are line segments.
 ### Motion model (`mazesim/robot.py`, exists)
 
 Each side follows its commanded speed (from the measured speed line) with a
-first-order lag; rotation on the spot can slide sideways. Collision: the
+first-order lag; rotation on the spot can slide sideways; backing has its
+own speed factor until it is measured (B6), since the firmware backs out of
+the goal's dead end in every profile (since 2026-12-03). Collision: the
 robot's outline (a rectangle from `params.py`) against the wall segments.
 
 ### Sensor physics (`mazesim/sensors.py`)
@@ -54,13 +56,20 @@ on them and the lag appears by itself instead of being a fitted 150 ms.
   into an ADC value by the sensor's curve, plus noise. First version: the
   inverse of Sensormodul's own calibration tables; later, the curve measured
   in S1. Each sensor holds its value between its own measurements
-  (GP2Y0A41: ~16 ms, GP2Y0A02: ~38 ms, data sheets).
+  (GP2Y0A41: ~16 ms, GP2Y0A02: ~38 ms, data sheets). Five sensors: left,
+  right, front-left and rear short range, front-right long range.
 - **Gyro:** the true turn rate in raw units (15.625 mdeg/s per LSB), plus a
   bias that drifts (−2°/min) and noise (S2), and a scale error (C3). The run
   starts with the robot standing still for 2 s, as on the robot, so the
   firmware calibrates the bias.
-- **Tape:** 11 detectors (positions from A3) over the floor; a detector over
-  the goal T reads high, otherwise low.
+- **Tape:** 11 detectors (positions from A3, ~11 cm wide in all) over the
+  floor; a detector over tape (the goal T or the 8 cm start/finish line)
+  reads high, otherwise low. The line's short length is what makes the
+  finish hard to hit, so the detectors' spacing and the line's ends must be
+  exact.
+- **Rear IR:** a fifth IR sensor at the back (fitted 2026-11-27), like the
+  side sensors. The firmware does not use it yet, but it is in the
+  telemetry, so it is simulated with the others.
 
 ### Firmware in the loop (`firmware/`, `mazesim/firmware.py`)
 
@@ -96,15 +105,25 @@ run to run as it does on the robot.
 
 ### Competition rules the simulator follows
 
-From the course's *Ban- och tävlingsspecifikation* ver 0.1 (section numbers
-in brackets). Version 0.1 is not approved yet; check for a newer one.
+From the course's *Ban- och tävlingsspecifikation* ver 1.0 (2026-11-30,
+reviewed; the approval line is still empty). Section numbers in brackets.
+Track measures are constants in `mazesim/maze.py`.
 
 - Corridors 40 ± 2 cm [2.9]: each maze gets a random width in that range.
   A tree [2.8], 90° turns only [2.10], at most one four-way crossing [2.11].
+- The start and finish line is one tape line across the entrance, **about
+  8 cm long and centred**, not the corridor's full width: it must be
+  narrower than the robot's ~11 cm tape sensor [2.6, figure 1]. Sensormodul
+  reports it only when at least 5 of the 11 detectors see tape, so the robot
+  must cross within about ±3 cm of the corridor's middle or miss the line.
+  The simulator must model this; the firmware holds the robot 2 cm left of
+  the middle (`SM_CENTRE_LEFT_CM`).
 - The robot starts wholly behind the start line, pointing in [4.1].
-- The object sits on a table in the middle of a dead end, the same distance
-  from three walls [3.3]; the T points at it, centred, a fork's length away
-  [3.5, 3.6].
+- The object sits on a table in the middle of a dead end's end, the same
+  distance from three walls: 20 cm from the end wall in a 40 cm corridor
+  [3.3, figure 2]. A tape T, its cross bar 8 cm wide and centred, lies a
+  fork's length (~5 cm) before the object, the cross bar nearest it
+  [3.4–3.6]. The firmware drives on 5 cm past the cross bar before lifting.
 - **Timed** from the moment the fork alone holds the object up [4.2, 4.3]
   until the whole robot has passed the finish line [4.4]. The search is not
   timed, but the whole attempt may take at most 10 minutes [4.5].

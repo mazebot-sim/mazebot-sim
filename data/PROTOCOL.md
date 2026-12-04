@@ -81,7 +81,8 @@ its frame rate. Videos stay out of git (see `README.md`).
 
 ## What the GUI cannot do yet, and how to get round it
 
-- **Only PWM 90 and 255.** For other speeds, change `SPEED_NORMAL` in
+- **Only PWM 90 and 255 in manual driving.** The autonomous way back runs
+  at 170 (safe profile) or 255 (demon), whatever the GUI says. For other speeds, change `SPEED_NORMAL` in
   `TSEA29projekt/gui/ui/control_panel.py` on your own Mac, restart the GUI,
   measure, and undo it with `git checkout -- gui/ui/control_panel.py`. Never
   commit it. Manual rotation always runs at least PWM 100 (Styrmodul since
@@ -124,8 +125,14 @@ side sensors: x forward, y to the left, in cm.
 #### A3. Side sensor positions (L1)
 
 - **What:** where the left and right IR sensors sit on the robot and which
-  way they point. The front sensors and the 11 tape detectors too, while
-  the ruler is out.
+  way they point. The front sensors, the rear sensor (fitted 2026-11-27)
+  and the 11 tape detectors too, while the ruler is out, and the rearmost
+  point.
+- **Also why:** the finish line is only ~8 cm long (track specification
+  1.0), and the firmware ends the run `SM_LINE_TO_REAR_MM` (200 mm) after the
+  tape sensor sees it, assuming the sensor sits near the front. The tape
+  sensor's distance to the rearmost point says whether all of the robot is
+  then over the line.
 - **Why:** on 2026-11-18 at Läge A, left + right + robot width came to
   about 45 cm in a corridor of 38–42 cm, so the sensors probably sit some
   way in from the chassis edge. The simulator must measure from exactly the
@@ -182,8 +189,11 @@ side sensors: x forward, y to the left, in cm.
      first mark to passing the second.
   4. **Lowest PWM:** from standstill, start at 10 and step up by 5 until the
      robot moves.
-- **Count:** PWM 30, 40, 60, 90, 120, 150, 200, 255, 3 runs each = 24;
-  5–10 tries for the lowest. Short of time: 30, 40, 60, 90, 120, 255.
+- **Count:** PWM 30, 35, 40, 60, 90, 120, 150, 170, 200, 255, 3 runs each
+  = 30; 5–10 tries for the lowest. 35 is the firmware's speed on the goal T
+  (the line predicts ~10 cm/s, likely wrong that close to standstill), 170
+  the safe profile's way back, the most-timed speed. Short of time: 30, 35,
+  60, 90, 170, 255.
 - **Columns:** `pwm,run,distance_m,time_s`; lowest: `pwm,moved`
 
 #### B2. Acceleration (L1)
@@ -239,9 +249,12 @@ side sensors: x forward, y to the left, in cm.
   confused on the real one.
 - **Setup:** stand the robot firmly so it cannot move. A piece of the track's
   cardboard square in front of the sensor, moved from 4 to 30 cm in 2 cm
-  steps. At each distance write the lowest and highest value the GUI shows
-  over about 5 s.
-- **Count:** 14 distances × 2 sensors = 28 points.
+  steps, on to 34 cm: Sensormodul reports "no wall" beyond ~27 cm, and
+  Styrmodul calls a side open above 25 cm, so where the reading flips, and
+  how it jumps around 23–29 cm, decides false nodes. At each distance write
+  the lowest and highest value the GUI shows over about 5 s (`none` when it
+  shows no wall). The rear sensor too if time allows (same type).
+- **Count:** 16 distances × 2 sensors = 32 points (48 with the rear).
 - **Columns:** `sensor,true_cm,min_cm,max_cm`
 
 #### S1b. Side sensors at an angle (L1)
@@ -291,7 +304,12 @@ side sensors: x forward, y to the left, in cm.
   the wall. Drive through autonomously. From the video read the robot's
   distance from the middle at each mark. Film the GUI screen at the same
   time if possible.
-- **Count:** 3 at PWM 90, 3 at PWM 255 = 6 runs.
+- **Count:** 3 at PWM 90, 3 at 170, 3 at 255 = 9 runs. The way back weaved
+  on straights at 170 and 255 (2026-12-02); since Styrmodul 03427b6, Kp is
+  scaled by speed / 130 above PWM 130 and the heading damping is 3. Note the
+  commit: runs before and after it are different controllers. For 170, set
+  `SPEED_NORMAL` to 170 for the run (see above), or film the way back in
+  the safe profile.
 - **Columns:** `pwm,run,mark_cm,offset_from_middle_cm,heading_deg`
 
 ### Level 1 summary
@@ -299,8 +317,8 @@ side sensors: x forward, y to the left, in cm.
 | Session | Measurements | Readings, about | Time |
 |---|---|---|---|
 | 1 | A3, T1, B4 | 25 | 1 h |
-| 2 | B1, B2, D1, D2 | 60 | 1.5–2 h |
-| 3 | S1, S1b, S2, C3, V2 | 60 | 1.5 h |
+| 2 | B1, B2, D1, D2 | 70 | 2 h |
+| 3 | S1, S1b, S2, C3, V2 | 80 | 2 h |
 
 Plan a fourth session once the simulator runs: compare it with V2, see
 where it differs most from the robot, and measure that.
@@ -331,12 +349,13 @@ Same rules as above.
 |---|---|---|---|---|
 | B3 | Roll-out | At steady PWM 90 and 255, press stop. Film from the side; read position every 0.05 s from 0.5 s before stop until still. Note the frame where the stop was clicked if the screen is in view | 3 per PWM | `pwm,run,t_s,x_cm` |
 | B5 | Battery effect | B1 at PWM 90 and 255 with a nearly flat battery | 3 per PWM | as B1 |
+| B6 | Backing | The firmware backs out of the goal's dead end at PWM 110 (safe) and 150 (demon, super demon) since 2026-12-03. Set `SPEED_NORMAL` to 110, then 150; back by hand 1 m from a tape line with a run-up, time it from video, and measure the sideways offset at the end | 3 per PWM | `pwm,run,distance_m,time_s,offset_cm` |
 
 ### C. Rotating on the spot (open floor, tape cross)
 
 | ID | What | How | Repeat | Columns |
 |---|---|---|---|---|
-| C1 | Rotation rate | Three full turns on the spot, time from slow-motion video from above (or the GUI heading). PWM 100 (GUI at 90) and 255, both directions | 3 per case | `pwm,direction,turns,time_s` |
+| C1 | Rotation rate | Three full turns on the spot, time from slow-motion video from above (or the GUI heading). The speeds the firmware turns at: PWM 100 (GUI at 90), 145 (the turn cap) and 190 (super demon's cap), via `SPEED_NORMAL`; both directions | 3 per case | `pwm,direction,turns,time_s` |
 | C2 | Slide in a half turn | Centre mark over a tape cross; half a turn; measure how far the centre moved, forward/back and left/right, in the robot's frame before turning. PWM 100, both directions, with and without the object | 5 per case | `pwm,direction,load,dx_cm,dy_cm` |
 | C4 | Autonomous turn accuracy | Run into Läge C (90° turn) and Läge A (180°); after the turn, measure the real angle against the wall (ruler at two points) and read the GUI heading | 5 per place | `place,run,real_angle_deg,gui_heading_change_deg` |
 
@@ -344,7 +363,7 @@ Same rules as above.
 
 | ID | What | How | Repeat | Columns |
 |---|---|---|---|---|
-| S3 | Tape sensor at the goal T | Push the robot slowly onto the T by hand; mark where the GUI first shows the goal (offset +127). Measure from that mark to the T's crossbar and to the table. Also: what the tape offset shows over the start line | 5 | `run,cm_before_crossbar,note` |
+| S3 | Tape sensor at the goal T and the line | Push the robot slowly onto the T by hand; mark where the GUI first shows the goal (offset +127). Measure from that mark to the T's crossbar and to the table. Also the ~8 cm start line: push the robot across it at 0, 2, 3, 4 and 5 cm left and right of the middle, and note whether the GUI shows +127 (it needs 5 of 11 detectors on tape) | 5; the line once per offset | `run,cm_before_crossbar,note`; line: `offset_cm,goal_shown` |
 
 ### V. Validation runs (autonomous, whole manoeuvres)
 
@@ -354,7 +373,9 @@ shelf or a tripod), four tape marks at known corners for scale.
 
 | ID | What | Repeat |
 |---|---|---|
-| V1 | Läge A (180), Läge B (right, open ahead), Läge C (right, wall ahead), each at PWM 90 and on the way back at 255 | 3 each |
+| V1 | Läge A (180), Läge B (right, open ahead), Läge C (right, wall ahead), each at PWM 90 and on the way back at 170 and 255 | 3 each |
+| B7 | Active braking, from the same videos: a node met on the way back at 170 and 255 (backwards at PWM 150 for 2 and 5 ticks), and past the finish line (PWM 255 for 3–4 ticks); distance from where braking starts to standstill. The GUI cannot brake this way by hand | from V1 and V3 |
+| V4 | The finish line: the way back over the ~8 cm line at 170 and 255; the robot's offset from the corridor's middle as it crosses, whether the run ended, and how far past the line the rear stopped | 5 per speed |
 | V3 | Two whole mazes, search and way back, on the team's drawing; note every wall touch and where | 2 each |
 
 For each run note: the firmware commits, the start position, the outcome,
@@ -364,6 +385,6 @@ and the time of each event (turn, lift, touch) from the video.
 
 | # | Measurements | Needs |
 |---|---|---|
-| 4 | A1, A2, A4, B3, B5 (B5 at the end, when the battery is low) | Ruler, kitchen scale, phone |
+| 4 | A1, A2, A4, B3, B6, B5 (B5 at the end, when the battery is low) | Ruler, kitchen scale, phone |
 | 5 | C1, C2, C4, S3 | Phone in slow motion, tape cross |
-| 6 | V1, V3 | Camera from above; the telemetry log if it exists by then |
+| 6 | V1, V3, V4, with B7 read from the videos | Camera from above; the telemetry log if it exists by then |

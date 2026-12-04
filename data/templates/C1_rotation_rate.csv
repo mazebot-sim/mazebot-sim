@@ -1,0 +1,22 @@
+# C1: rotation rate on the spot, three full turns
+# battery: <V at start> V at start, <V at end> V at end   floor: lab   load: none
+# how: SPEED_NORMAL set to the PWM (manual rotation runs at least 100); time from slow-motion video from above, or the GUI heading
+pwm,direction,turns,time_s
+100,left,3,
+100,left,3,
+100,left,3,
+100,right,3,
+100,right,3,
+100,right,3,
+145,left,3,
+145,left,3,
+145,left,3,
+145,right,3,
+145,right,3,
+145,right,3,
+190,left,3,
+190,left,3,
+190,left,3,
+190,right,3,
+190,right,3,
+190,right,3,

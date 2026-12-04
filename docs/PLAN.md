@@ -48,10 +48,11 @@ protocol's sessions:
 Then, for whole runs:
 
 - [ ] Session 4: A1, A2 fork and rear reach, A4 weight, B3 roll-out,
-      B5 battery effect
+      B6 backing at PWM 110 and 150, B5 battery effect
 - [ ] Session 5: C1 rotation rate, C2 slide with the trim, C4 autonomous
       turn accuracy, S3 tape sensor at the goal T
-- [ ] Session 6: V1 manoeuvres and V3 whole mazes, logged, with video
+- [ ] Session 6: V1 manoeuvres, V3 whole mazes and V4 the finish line,
+      logged, with video; B7 active braking read from the videos
 
 ## Milestones
 
