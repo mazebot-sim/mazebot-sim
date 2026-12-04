@@ -31,6 +31,20 @@ class TestRobot(unittest.TestCase):
         self.assertLess(abs(s.v_left), 0.001)
         self.assertLess(s.x, 0.05)                         # a few cm of roll-out
 
+    def test_backing_uses_the_reverse_gain(self):
+        s = run(RobotState(), (150, BACKWARD, 150, BACKWARD), 2.0)
+        self.assertAlmostEqual(s.v_left, -robot.pwm_to_speed(150), places=2)
+        p = replace(G05, reverse_speed_gain=0.8)
+        s = run(RobotState(), (150, BACKWARD, 150, BACKWARD), 2.0, p)
+        self.assertAlmostEqual(s.v_left, -0.8 * robot.pwm_to_speed(150), places=2)
+        self.assertLess(s.x, 0.0)                          # backed along -x
+
+    def test_reverse_gain_leaves_rotation_alone(self):
+        p = replace(G05, reverse_speed_gain=0.5)
+        a = run(RobotState(), (100, BACKWARD, 100, FORWARD), 1.0)
+        b = run(RobotState(), (100, BACKWARD, 100, FORWARD), 1.0, p)
+        self.assertAlmostEqual(a.theta, b.theta, places=9)
+
     def test_rotation_on_the_spot_stays_put_without_asymmetry(self):
         s = run(RobotState(), (100, BACKWARD, 100, FORWARD), 1.0)
         self.assertGreater(s.theta, 0.5)                   # turned left

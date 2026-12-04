@@ -1,0 +1,10 @@
+# B6: backing, the speed the firmware backs out of the goal's dead end at
+# battery: <V at start> V at start, <V at end> V at end   floor: lab   load: none
+# how: SPEED_NORMAL set to the PWM; back by hand from a tape line with a 30 cm run-up; time 1 m from video; offset of the centre from the line at the end, + to the robot's left
+pwm,run,distance_m,time_s,offset_cm
+110,1,1.0,,
+110,2,1.0,,
+110,3,1.0,,
+150,1,1.0,,
+150,2,1.0,,
+150,3,1.0,,

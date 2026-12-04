@@ -1,0 +1,13 @@
+# S3: is the ~8 cm start/finish line seen at an offset from the corridor's middle
+# firmware: Sensormodul <commit>
+# how: push the robot slowly across the line by hand, its centre offset_cm from the line's middle (+ to the left); goal_shown = yes/no (GUI tape offset +127)
+offset_cm,goal_shown
+0,
+2,
+-2,
+3,
+-3,
+4,
+-4,
+5,
+-5,
