@@ -56,7 +56,10 @@ _lib = None
 def _load():
     global _lib
     if _lib is None:
-        subprocess.run(["make", "-s", "-C", FIRMWARE_DIR], check=True)
+        # The firmware's #defines can be changed for an experiment with
+        # MAZEFW_DEFS="-DSM_APPROACH_CM=55u ..."; without it, its own values.
+        subprocess.run(["make", "-s", "-C", FIRMWARE_DIR, f"DEFS={os.environ.get('MAZEFW_DEFS', '')}"],
+                       check=True)
         lib = ctypes.CDLL(LIBRARY)
         p, i32p, u16p = ctypes.c_void_p, ctypes.POINTER(ctypes.c_int32), ctypes.POINTER(ctypes.c_uint16)
         lib.sim_new.restype = p
