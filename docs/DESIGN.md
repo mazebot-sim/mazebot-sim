@@ -190,7 +190,7 @@ by its maze seed, run seed and parameters, so anything from a batch, a
 tuning result or a trained policy can be replayed exactly without saving
 traces; `--save run.mp4` writes a video instead.
 
-## Validation (milestone 3)
+## Validation (dropped 2026-12-12: nothing is filmed or logged)
 
 1. Log the robot on the track: telemetry from the GUI plus a video from
    above. The GUI does not log to file yet; adding a CSV log comes first.
@@ -202,21 +202,28 @@ traces; `--save run.mp4` writes a video instead.
    `rotation_left_gain`, sensor noise) until it agrees, and report what
    still does not, in numbers.
 
-## Many runs (milestones 4–6)
+## Many runs (milestones 3 and 4)
 
 - **Batch** (`experiments/batch.py`): the same N mazes and seeds for every
   comparison, one process per core, results to `runs/` as CSV. Output: share
   of finished runs, score, wall touches, and why the others failed.
-- **Tuning** (`experiments/tune.py`): the firmware's `#define`s become
+- **Tuning** (`experiments/tune.py`, dropped 2026-12-12): the firmware's `#define`s become
   compile-time options (`-DSM_APPROACH_CM=55`; `update.sh` wraps each in
   `#ifndef` when it copies the code), one library per parameter set, cached
   by its values. An optimiser (Optuna) picks the values; the
   score is the competition score over the batch, with failed runs counted
   as a large penalty.
-- **Learning** (`experiments/train.py`, bonus): a Gymnasium environment
-  around the run. The policy replaces only the corridor steering (the PID),
-  while the state machine still navigates, so it can be compared with the
-  PID on the same batch. Stable-Baselines3 (PPO) on the CPU.
+- **Learning** (`rl/`, milestone 4): a Gymnasium environment around a whole
+  attempt with the firmware in the loop. While the firmware drives a
+  corridor, the policy sets both sides' PWM every 25 ms instead, searching
+  and on the way back, and it chooses how far to back out of the goal's dead
+  end; the firmware keeps the navigation, stopping and rotating at nodes,
+  and the pick-up. The firmware's distance estimates use the motor output
+  of the step before, so they follow the policy's PWM. Reward: the
+  competition score, the timed way back plus 5 s per wall touch over the
+  whole attempt. Its score is set against the firmware's own driving on the
+  same mazes. Stable-Baselines3 (PPO) on the CPU. (Decided 2026-12-12;
+  before, the policy replaced only the PID.)
 
 ## Layout
 

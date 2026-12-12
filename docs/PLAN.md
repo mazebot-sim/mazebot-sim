@@ -45,6 +45,11 @@ dropped, see `data/README.md`.
 
 ## Milestones
 
+The goal (`decisions.md` 2026-12-12): the best competition score, the timed
+way back plus 5 s for every wall touch over the whole attempt, with the
+driving learned in the simulator and the robot's own firmware doing the
+rest.
+
 ### 1. Maze, geometry, motion model
 
 Done when: a robot can drive a commanded path through a random maze and the
@@ -63,7 +68,7 @@ simulator reports when it touches a wall.
 ### 2. Sensors and the real firmware in the loop
 
 Done when: the real `state_machine_step()` drives a simulated robot through a
-whole maze, shown as a GIF in the README.
+whole maze, search, pick-up and way back, and the run reports its score.
 
 See [`DESIGN.md`](DESIGN.md) for how these fit together. The course
 project's firmware is finished and copied into `firmware/vendor/`
@@ -73,54 +78,69 @@ project's firmware is finished and copied into `firmware/vendor/`
 - [x] Decide the open questions at the end of `DESIGN.md`
 - [x] Copy `styrmodul/logic`, `sensormodul/logic` and `protocol` into
       `firmware/vendor/`, with the commit hash in `firmware/README.md`
-- [ ] `firmware/sim_api.c` and `firmware/Makefile`: one shared library
-- [ ] `mazesim/firmware.py`: load it with `ctypes`
 - [x] IR sensors in centimetres, as Sensormodul reports them: rays, range,
       noise, lag (`mazesim/sensors.py`)
 - [x] Gyro heading with drift, scale error and noise
-- [ ] For the firmware in the loop: the IR ADC curve from the calibration
-      tables, and the gyro's raw rate
-- [ ] IR reading lost when the wall is more than ~45° askew (S1b estimate)
-- [ ] Tape detectors over the goal T
-- [ ] `mazesim/sim.py`: the 5 ms clock, `run()`, `RunResult`
-- [ ] `experiments/view.py`: replay a run with graphics, `--save` to GIF/MP4
 - [x] CI on GitHub: ruff, tests, coverage
+- [ ] `firmware/sim_api.c` and `firmware/Makefile`: one shared library
+- [ ] `mazesim/firmware.py`: load it with `ctypes`
+- [ ] IR as ADC values through Sensormodul's linearisation, so the firmware
+      gets the same front distance as on the robot (`linearise_front()`
+      merges the two front sensors)
+- [ ] Tape detectors over the goal T and the start/finish line, through
+      Sensormodul's tape code: the firmware finds the goal and the finish by
+      them
+- [ ] `mazesim/sim.py`: physics every 5 ms, `state_machine_step()` every
+      25 ms, `run()`, `RunResult`: the timed time (from the lift until the
+      whole robot is past the finish line), wall touches over the whole
+      attempt, the score (timed time + 5 s per touch), finished or why not
+      (stuck, 10 minutes, the firmware stopped)
+- [ ] Reference score: the firmware as it is, in each run profile (safe,
+      demon, super demon), over a fixed set of mazes
+- [ ] IR reading lost when the wall is more than ~45° askew (S1b estimate)
+- [ ] `experiments/view.py`: replay a run with graphics, `--save` to GIF/MP4
 - [ ] CI: add the firmware build
 
-### 3. Validation against the track
+### 3. Many runs
 
-Done when: a short report shows, per logged run, where the simulator agrees
-with the robot and where it does not, in numbers.
+Done when: one command runs N random mazes on all cores and prints the share
+finished, the score and the wall touches.
 
-- [ ] Replay the logged runs in the simulator
-- [ ] Fit the guessed parameters to the measurements
-- [ ] Report: stop positions, turn angles, corridor offset, sim vs real
+- [ ] Batch runner: the same mazes and seeds for every comparison, one
+      process per core, results to `runs/`
 
-### 4. Statistics over many mazes
+### 4. Learned driving
 
-Done when: one command runs 1000 random mazes and prints success rate, time
-and wall touches.
+Done when: a trained policy finishes mazes it has not trained on, and its
+score is set against the firmware's own on the same mazes.
 
-- [ ] Headless batch runner using all cores, with a fixed seed per run
-- [ ] Summary table and plots of the results
+- [ ] Gymnasium environment in `rl/`; Gymnasium and Stable-Baselines3 as an
+      optional dependency group, `mazesim/` stays standard library
+- [ ] The policy sets both sides' PWM every 25 ms while the firmware drives
+      a corridor (`CORRIDOR_PID`, up to where it slows for a node), searching
+      and on the way back. The firmware keeps the rest: which way to go,
+      stopping at nodes, rotating on the spot, the pick-up
+- [ ] The policy decides how far to back out of the goal's dead end before
+      rotating (`BACK_TO_NODE`)
+- [ ] Observations: the IR distances, the heading, the speed, which part of
+      the attempt it is in, and on the way back the next move on the route
+- [ ] Reward: minus the time on the way back, minus 5 s per wall touch over
+      the whole attempt, a large penalty for getting stuck, stopping or
+      passing 10 minutes
+- [ ] Randomise the guessed parameters while training (sensor noise and
+      lag, acceleration, pull, corridor width)
+- [ ] Train (PPO); evaluate against the reference on held-out mazes
 
-### 5. Parameter optimisation
+### 5. Write-up
 
-Done when: tuned parameters beat the hand-tuned ones over the batch, and we
-know by how much.
-
-- [ ] Choose the parameters and the score (time, wall touches, failures)
-- [ ] Optimiser run, and a comparison with the robot's current values
-
-### 6. Reinforcement learning (bonus)
-
-Only once 1 to 5 are done.
-
-- [ ] Gym environment around the simulator
-- [ ] Train a policy and compare it with the PID over the same batch
-
-### 7. Write-up
-
-- [ ] README with GIF, results and how to run everything
-- [ ] Side-by-side video, simulator and real robot
+- [ ] README with GIF, the score against the firmware's, and how to run
+      everything
 - [ ] Short report we can both link to from our CVs
+
+### Later
+
+- [ ] Try the policy on the robot; side-by-side video, simulator and real
+      robot
+
+Dropped on 2026-12-12 (`decisions.md`): validation against logged runs
+(nothing is filmed or logged) and tuning the firmware's parameters.
