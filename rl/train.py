@@ -68,6 +68,12 @@ WINDOW = 100         # finished episodes the share and score average over
 # The policy's size is the one Styrmodul runs (firmware/policy/policy.h);
 # the value network is used in training only and may be larger.
 NET_ARCH = {"pi": [fw.POLICY_H1, fw.POLICY_H2], "vf": [64, 64]}
+# The exploration noise's starting size, as log(std) of each action. SB3's
+# default 0 is std 1, as wide as the whole action range: the robot then jerks
+# at random 40 times a second, hits walls and stops, and in a trial run
+# (2026-12-12) the share finished fell from 61 % to 43 % in 0.5 M steps with
+# the noise still at 0.99. -2 is std 0.14: about +-17 PWM per side.
+LOG_STD_INIT = -2.0
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -252,7 +258,8 @@ def main(argv=None):
         settings = {"steps": args.steps or 2_000_000, "profiles": args.profiles.split(","),
                     "sizes": args.sizes, "randomise": args.randomise,
                     "save_every": args.save_every, "seed": args.seed, "gamma": GAMMA,
-                    "n_steps": N_STEPS, "batch_size": BATCH_SIZE, "net_arch": NET_ARCH}
+                    "n_steps": N_STEPS, "batch_size": BATCH_SIZE, "net_arch": NET_ARCH,
+                    "log_std_init": LOG_STD_INIT}
         config = {"settings": settings, "sessions": []}
         steps, done = settings["steps"], 0
     os.makedirs(out, exist_ok=True)
@@ -282,7 +289,8 @@ def main(argv=None):
     else:
         envs = VecNormalize(envs, norm_obs=False, norm_reward=True, gamma=GAMMA)
         model = PPO("MlpPolicy", envs, n_steps=N_STEPS, batch_size=BATCH_SIZE, gamma=GAMMA,
-                    policy_kwargs={"net_arch": NET_ARCH}, seed=seed, device="cpu", verbose=0)
+                    policy_kwargs={"net_arch": NET_ARCH, "log_std_init": settings.get("log_std_init", 0.0)},
+                    seed=seed, device="cpu", verbose=0)
 
     log = os.path.join(out, "progress.csv" if n == 1 else f"progress_{n}.csv")
     model.set_logger(Logger(out, [CSVOutputFormat(log)]))

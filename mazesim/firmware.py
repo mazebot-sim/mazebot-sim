@@ -21,6 +21,7 @@ and again whenever the C code changes.
 from __future__ import annotations
 
 import ctypes
+import fcntl
 import os
 import platform
 import subprocess
@@ -58,8 +59,14 @@ def _load():
     if _lib is None:
         # The firmware's #defines can be changed for an experiment with
         # MAZEFW_DEFS="-DSM_APPROACH_CM=55u ..."; without it, its own values.
-        subprocess.run(["make", "-s", "-C", FIRMWARE_DIR, f"DEFS={os.environ.get('MAZEFW_DEFS', '')}"],
-                       check=True)
+        # One build at a time: training's and batch's worker processes all
+        # load the library at once, and parallel makes undid each other's
+        # patched copy of the firmware (build/src).
+        os.makedirs(os.path.join(FIRMWARE_DIR, "build"), exist_ok=True)
+        with open(os.path.join(FIRMWARE_DIR, "build", "make.lock"), "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            subprocess.run(["make", "-s", "-C", FIRMWARE_DIR, f"DEFS={os.environ.get('MAZEFW_DEFS', '')}"],
+                           check=True)
         lib = ctypes.CDLL(LIBRARY)
         p, i32p, u16p = ctypes.c_void_p, ctypes.POINTER(ctypes.c_int32), ctypes.POINTER(ctypes.c_uint16)
         lib.sim_new.restype = p
