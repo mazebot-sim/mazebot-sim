@@ -4,6 +4,12 @@ the share finished, the competition score and the wall touches.
 
     uv run python -m experiments.batch                     # the reference set
     uv run python -m experiments.batch --mazes 20 --profiles demon
+    uv run python -m experiments.batch --policy runs/ppo/model.zip --profiles safe,demon
+
+With --policy a trained model (rl/) drives the corridors, on the same mazes
+and seeds, so its table sets straight against the firmware's own
+(docs/reference.md). It needs the rl extra, or the gym extra for
+'constant:SPEED,STEER'.
 
 Maze seeds 1..N are the evaluation set: the reference score and every
 comparison use them. Training (milestone 4) draws its mazes from
@@ -39,12 +45,25 @@ class Job:
     maze_seed: int
     cols: int = COLS
     rows: int = ROWS
+    policy: str | None = None         # a trained model (.zip) or 'constant:SPEED,STEER'; None: the PID
+
+
+_models = {}                          # per worker process: each model is loaded once
+
+
+def _driver(spec: str, profile: int):
+    from rl import env as rl_env  # the gym extra; rl.env imports this module
+    if spec not in _models:
+        _models[spec] = rl_env.load(spec)
+    return rl_env.Driver(_models[spec], profile)
 
 
 def run_one(job: Job) -> dict:
     """One attempt; the run's seed is the maze's, so a row can be replayed."""
     maze = mz.generate(job.cols, job.rows, seed=job.maze_seed)
-    r = sim.run(maze, seed=job.maze_seed, profile=PROFILES[job.profile])
+    profile = PROFILES[job.profile]
+    policy = _driver(job.policy, profile) if job.policy else None
+    r = sim.run(maze, seed=job.maze_seed, profile=profile, policy=policy)
     return {"profile": job.profile, "maze_seed": job.maze_seed, "cols": job.cols, "rows": job.rows,
             "outcome": r.outcome, "score": r.score, "timed": r.timed, "search_time": r.search_time,
             "time": r.time, "touches_search": r.touches_search, "touches_return": r.touches_return}
@@ -110,9 +129,14 @@ def main(argv=None):
     ap.add_argument("--rows", type=int, default=ROWS)
     ap.add_argument("--workers", type=int, default=None)
     ap.add_argument("--name", default=None, help="output: runs/batch_<name>.csv")
+    ap.add_argument("--policy", default=None,
+                    help="a trained model (.zip) or 'constant:SPEED,STEER' drives the corridors")
     args = ap.parse_args(argv)
     profiles = args.profiles.split(",")
-    jobs = [Job(p, s, args.cols, args.rows) for p in profiles for s in range(1, args.mazes + 1)]
+    if args.policy and "super" in profiles:
+        ap.error("a policy drives safe and demon only (rl/env.py)")
+    jobs = [Job(p, s, args.cols, args.rows, args.policy)
+            for p in profiles for s in range(1, args.mazes + 1)]
     start = time.time()
     rows = run_batch(jobs, args.workers)
     path = os.path.join("runs", f"batch_{args.name or time.strftime('%Y%m%d_%H%M%S')}.csv")

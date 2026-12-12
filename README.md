@@ -79,7 +79,15 @@ uv run python -m experiments.view --maze 6 --start lift --save runs/maze6.gif --
 
 The Gymnasium environment for learned driving (`rl/env.py`, needs
 `uv sync --extra gym`, or `--extra rl` with Stable-Baselines3 for training):
-one episode is one attempt, and the policy drives the corridors.
+one episode is one attempt, and the policy drives the corridors. Train a
+policy with PPO on all cores, then score it on the reference mazes and
+watch it:
+
+```
+uv run python -m rl.train --steps 2000000 --name ppo
+uv run python -m experiments.batch --policy runs/ppo/model.zip --profiles safe,demon
+uv run python -m experiments.view --maze 6 --policy runs/ppo/model.zip
+```
 
 
 CI on GitHub runs the same checks, plus a coverage report, on every push to

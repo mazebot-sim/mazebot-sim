@@ -4,6 +4,11 @@ import tempfile
 import unittest
 
 from experiments import batch
+
+try:
+    import gymnasium
+except ImportError:
+    gymnasium = None
 from mazesim import sim
 
 
@@ -35,3 +40,17 @@ class TestBatch(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipIf(gymnasium is None, "needs the gym extra")
+class TestBatchPolicy(unittest.TestCase):
+    def test_a_policy_changes_the_run_and_repeats(self):
+        own = batch.run_one(batch.Job("safe", 3))
+        job = batch.Job("safe", 3, policy="constant:0.5,0.0")
+        first, again = batch.run_one(job), batch.run_one(job)
+        self.assertEqual(first, again)
+        self.assertNotEqual((own["time"], own["outcome"]), (first["time"], first["outcome"]))
+
+    def test_no_policy_for_super(self):
+        with self.assertRaises(SystemExit):
+            batch.main(["--policy", "constant:0,0", "--profiles", "super", "--mazes", "1"])
