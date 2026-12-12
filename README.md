@@ -20,11 +20,12 @@ it came from, so the simulator builds without access to that repository.
 2. **Run the real firmware in the loop** (software-in-the-loop): the logic of
    both boards is plain C with no hardware access, so the simulator runs the
    same sensor processing and `state_machine_step()` the robot runs.
-3. **Validate**: reproduce what was measured on the track before trusting
-   anything else the simulator says.
-4. **Tune and train**: optimise the controller's parameters over thousands of
-   random mazes, then try a learned policy against the hand-tuned one.
-5. **Back to the robot**: try the result on the real track and report the
+3. **Learn to drive for the best score**: inside the firmware's run, a
+   policy learns to drive the corridors as fast as possible on the way back,
+   and without touching the walls on the whole attempt, over thousands of
+   random mazes. The score is the competition's: the timed way back plus 5 s
+   per wall touch, set against the firmware's own driving.
+4. **Back to the robot**: try the result on the real track and report the
    difference honestly.
 
 ## Status
@@ -34,12 +35,11 @@ Tasks, roles and how we work are in [`docs/PLAN.md`](docs/PLAN.md).
 | Milestone | Goal | State |
 |---|---|---|
 | 1 | Maze generator, robot motion model, geometry | done |
-| 2 | Sensors and the real firmware in the loop | |
-| 3 | Validation against track measurements | |
-| 4 | Statistics over many random mazes | |
-| 5 | Parameter optimisation | |
-| 6 | Reinforcement learning, compared with the PID | |
-| 7 | Write-up: graphs, side-by-side video | |
+| 2 | Sensors and the real firmware in the loop: a whole attempt and its score | |
+| 3 | Many random mazes on all cores | |
+| 4 | Learned driving for the best score | |
+| 5 | Write-up | |
+| later | The policy on the robot | |
 
 ## Setup and tests
 
