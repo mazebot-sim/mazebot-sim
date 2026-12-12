@@ -69,3 +69,16 @@ def step(state: RobotState, left_pwm: int, left_dir: int, right_pwm: int, right_
         v_left=vl,
         v_right=vr,
     )
+
+
+def outline(state: RobotState, p: RobotParams = G05):
+    """The robot as two rectangles in world coordinates, each four corners
+    counter-clockwise: the body, then the fork in front of it."""
+    c, s = math.cos(state.theta), math.sin(state.theta)
+
+    def rect(x0, x1, half_width):
+        return [(state.x + x * c - y * s, state.y + x * s + y * c)
+                for x, y in ((x0, -half_width), (x1, -half_width), (x1, half_width), (x0, half_width))]
+
+    return [rect(-p.rear_reach, p.body_front, p.width / 2),
+            rect(p.body_front, p.front_reach, p.fork_width / 2)]

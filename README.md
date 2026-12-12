@@ -33,7 +33,7 @@ Tasks, roles and how we work are in [`docs/PLAN.md`](docs/PLAN.md).
 
 | Milestone | Goal | State |
 |---|---|---|
-| 1 | Maze generator, robot motion model, geometry | started |
+| 1 | Maze generator, robot motion model, geometry | done |
 | 2 | Sensors and the real firmware in the loop | |
 | 3 | Validation against track measurements | |
 | 4 | Statistics over many random mazes | |
@@ -50,6 +50,12 @@ the same versions (`brew install uv` on macOS):
 uv sync                                          # creates .venv from uv.lock
 uv run python -m unittest discover -s tests -t .
 uv run ruff check .                              # lint; do not run ruff format
+```
+
+Drive the robot through a random maze and draw it (an SVG in `runs/`):
+
+```
+uv run python -m experiments.drive_path --cols 6 --rows 4 --seed 3
 ```
 
 CI on GitHub runs the same checks, plus a coverage report, on every push to
@@ -69,7 +75,7 @@ once a month. We both work with AI coding agents; their instructions are in
 ## Layout
 
 ```
-mazesim/       the simulator (maze, geometry, robot model, parameters)
+mazesim/       the simulator (maze, geometry, robot model, walls, plot, parameters)
 firmware/      building the robot's control logic as a library (milestone 2)
 experiments/   validation, batch runs, tuning, training
 data/          measurements from the real robot

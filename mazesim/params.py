@@ -17,7 +17,9 @@ class RobotParams:
     length_with_fork: float = 0.275   # measured 2026-12-12: 20 cm body + 7.5 cm fork
                                       # (26.5 cm on 2026-11-18)
     front_sensor_ahead: float = 0.10  # measured 2026-11-18, 2026-12-12: 1 cm in from the front
-    front_reach: float = 0.185        # measured 2026-12-12: fork tip; the fork is 8 cm wide
+    front_reach: float = 0.185        # measured 2026-12-12: fork tip
+    body_front: float = 0.11          # measured 2026-12-12: the body's front edge
+    fork_width: float = 0.08          # measured 2026-12-12, centred
     rear_reach: float = 0.09          # measured 2026-12-12: the body's rear edge
 
     # --- Driving: speed = slope * (pwm - pwm_start), measured 2026-11-17 ---

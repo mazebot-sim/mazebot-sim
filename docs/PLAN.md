@@ -53,11 +53,11 @@ simulator reports when it touches a wall.
 - [x] Maze generator following the track rules
 - [x] Ray and segment geometry
 - [x] Motion model from the measured speed line
-- [ ] Random corridor width 38–42 cm per maze; goal table and T in the
+- [x] Random corridor width 38–42 cm per maze; goal table and T in the
       maze (track rules 2.9, 3.3–3.6)
-- [ ] Collision between the robot's outline and the walls; push-out,
+- [x] Collision between the robot's outline and the walls; push-out,
       touch counting, stuck detection
-- [ ] Plot of a maze with a driven path
+- [x] Plot of a maze with a driven path
 
 ### 2. Sensors and the real firmware in the loop
 
