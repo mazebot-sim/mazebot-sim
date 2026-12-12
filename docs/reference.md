@@ -51,6 +51,36 @@ The larger mazes widen the gap: over the finished runs the way back took
 8.3 s, 22.9 s and 28.1 s. Demon's touches cost almost as much as its whole
 way back, so there is the most to win in larger mazes.
 
+## Comparison track: safe gets stuck
+
+On the comparison track (`mazesim/tracks.py`) safe gets stuck in 8 of
+run seeds 1–10 and demon finishes all 10. Looked into 2026-12-12:
+
+- **Where:** on the way back, heading south down the long straight, where
+  the side branch 3' opens to the east at (1, 2). The robot runs 10 cm east
+  of the corridor's centre, and its east edge meets the corner where the
+  wall starts again at (0.8 m, 0.8 m) head on.
+- **Why off centre:** the gyro drifts. After about 85 s the firmware's
+  heading reference is some 4° off the corridor (seed 1; the measured drift
+  is −2°/min, `data/README.md`, and the model adds a small calibration
+  error per run seed, 1–3°/min in all). With one side open the firmware
+  drives on that heading alone (`hold_heading()`), and with both walls its
+  heading damping pulls against the centring, so the robot runs along the
+  east wall (4–9 cm from it) the whole straight. The reference follows the
+  gyro only slowly (`SM_HEADING_FOLLOW_DIV`, ~6 s).
+- **Why safe and not demon:** demon is off centre too, but less: its edge
+  passes the corner by ~2 cm; safe's meets it.
+- **Checked:** with a drift-free gyro, safe finishes 10 of 10. Following
+  the gyro faster (`SM_HEADING_FOLLOW_DIV` 128, 64, 32) does not help: it
+  gets stuck as before, or the search then misses the object.
+- **How much it matters elsewhere:** little. On the mixed-size set a
+  drift-free gyro changes safe's stuck runs from 4 to 1 and demon's from 11
+  to 12, and finishes no more runs (safe 88 → 86, demon 84 → 83).
+- **The simulator's share:** a robot pressed head on against a corner
+  stays put, since contact never turns it. A real one would likely be
+  turned aside and go on with a touch. So "stuck" here may be a touch on
+  the robot.
+
 ## The robot's values drawn
 
 The same sets, with each maze seed also drawing the robot's uncertain values

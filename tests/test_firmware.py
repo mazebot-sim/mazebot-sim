@@ -92,3 +92,29 @@ class TestFirmware(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBuild(unittest.TestCase):
+    """make rebuilds the library whenever DEFS change, however close in time
+    (make 3.81, macOS's, counts whole seconds)."""
+
+    def test_defs_change_rebuilds_at_once(self):
+        import hashlib
+        import os
+        import shutil
+        import subprocess
+        import tempfile
+
+        def build(tmp, defs):
+            subprocess.run(["make", "-s", "-C", tmp, f"DEFS={defs}"], check=True)
+            with open(os.path.join(tmp, os.path.relpath(fw.LIBRARY, fw.FIRMWARE_DIR)), "rb") as f:
+                return hashlib.sha256(f.read()).hexdigest()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            for part in ("vendor", "patches", "policy", "Makefile", "sim_api.c"):
+                src = os.path.join(fw.FIRMWARE_DIR, part)
+                (shutil.copytree if os.path.isdir(src) else shutil.copy)(src, os.path.join(tmp, part))
+            own = build(tmp, "")
+            changed = build(tmp, "-DSM_HEADING_FOLLOW_DIV=32")
+            self.assertNotEqual(own, changed)
+            self.assertEqual(build(tmp, ""), own)          # straight after: back to its own values
