@@ -18,6 +18,10 @@ score (the reference's numbers), and the time left. Writes to runs/<name>/:
                             (rl/export.py)
     checkpoints/            the policy and its reward scaling every
                             --save-every steps
+    test_track.csv          the comparison track (experiments/test_track.py)
+                            run by the policy at the start of each session
+                            and at every checkpoint: steps, profile, outcome,
+                            score, touches
     progress.csv            PPO's own numbers and the share finished and
                             mean score, per update; a resumed session
                             writes progress_2.csv, progress_3.csv, ...
@@ -33,6 +37,7 @@ sees the observations as they are, so a saved model runs without it.
 from __future__ import annotations
 
 import argparse
+import csv
 import glob
 import json
 import os
@@ -48,9 +53,10 @@ from stable_baselines3.common.callbacks import BaseCallback, CheckpointCallback
 from stable_baselines3.common.logger import CSVOutputFormat, Logger
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor, VecNormalize
 
+from experiments import runfile, test_track
 from mazesim import firmware as fw
 from mazesim import sim
-from rl.env import MazeEnv
+from rl.env import Driver, MazeEnv
 
 GAMMA = 0.999        # an attempt is thousands of 25 ms steps; the way back's cost lies far ahead
 N_STEPS = 1024       # per environment and update
@@ -116,6 +122,49 @@ class Outcomes(BaseCallback):
         if self.bar is not None:
             self.bar.close()
             self.bar = None
+
+
+class TestTrack(BaseCallback):
+    """The comparison track, driven by the policy as it is, at the start of
+    a session and every `every` calls: one row per run profile in
+    test_track.csv (appended to, so a resumed run continues it). A
+    second or two per row; any checkpoint can be watched again later with
+    experiments.view --track test --policy <checkpoint>."""
+
+    def __init__(self, path: str, profiles, every: int, verbose: int = 0):
+        super().__init__(verbose)
+        self.path, self.profiles, self.every = path, profiles, every
+
+    def _run(self):
+        new = not os.path.exists(self.path)
+        with open(self.path, "a", newline="") as f:
+            w = csv.DictWriter(f, ["steps", "profile", *test_track.FIELDS])
+            if new:
+                w.writeheader()
+            for profile in self.profiles:
+                policy = Driver(self.model, test_track.PROFILES[profile])
+                r = test_track.run(profile, policy, trace=False)
+                w.writerow({"steps": self.num_timesteps, "profile": profile, **test_track.row(r)})
+                if self.verbose:
+                    print(test_track.line(f"{self.num_timesteps}", profile, r))
+
+    def _on_training_start(self) -> None:
+        self._run()
+
+    def _on_step(self) -> bool:
+        if self.n_calls % self.every == 0:
+            self._run()
+        return True
+
+
+def save_test_track(model, name: str, profiles, out: str = test_track.OUT) -> None:
+    """The trained policy's runs on the comparison track, saved beside the
+    firmware's (experiments/test_track.py) to watch with --compare."""
+    for profile in profiles:
+        r = test_track.run(profile, Driver(model, test_track.PROFILES[profile]))
+        path = os.path.join(out, f"{name}-{profile}.json.gz")
+        runfile.save(path, r, {"track": test_track.TRACK}, name)
+        print(f"{test_track.line(name, profile, r)}  -> {path}")
 
 
 def make_env(rank: int, profiles):
@@ -215,7 +264,8 @@ def main(argv=None):
     model.set_logger(Logger(out, [CSVOutputFormat(log)]))
     every = max(1, settings["save_every"] // args.envs)
     callbacks = [Outcomes(steps),
-                 CheckpointCallback(every, os.path.join(out, "checkpoints"), "model", save_vecnormalize=True)]
+                 CheckpointCallback(every, os.path.join(out, "checkpoints"), "model", save_vecnormalize=True),
+                 TestTrack(os.path.join(out, "test_track.csv"), profiles, every)]
     try:
         model.learn(steps - done, callback=callbacks, reset_num_timesteps=False)
     except KeyboardInterrupt:
@@ -233,6 +283,7 @@ def main(argv=None):
     envs.close()
     session["stopped"] = f"finished at {model.num_timesteps} steps"
     save_config()
+    save_test_track(model, os.path.basename(os.path.normpath(out)), profiles)
     from rl import export
     export.write(model, os.path.join(out, "policy_net.c"))
     print(f"written to {out}/model.zip and {out}/policy_net.c")
