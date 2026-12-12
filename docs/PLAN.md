@@ -75,8 +75,12 @@ the tasks that do not need it.
       `firmware/vendor/`, with the commit hash in `firmware/README.md`
 - [ ] `firmware/sim_api.c` and `firmware/Makefile`: one shared library
 - [ ] `mazesim/firmware.py`: load it with `ctypes`
-- [ ] IR sensor physics: rays, ADC curve from the calibration tables, noise
-- [ ] Gyro physics: raw rate, drifting bias, noise
+- [x] IR sensors in centimetres, as Sensormodul reports them: rays, range,
+      noise, lag (`mazesim/sensors.py`)
+- [x] Gyro heading with drift, scale error and noise
+- [ ] For the firmware in the loop: the IR ADC curve from the calibration
+      tables, and the gyro's raw rate
+- [ ] IR reading lost when the wall is more than ~45° askew (S1b estimate)
 - [ ] Tape detectors over the goal T
 - [ ] `mazesim/sim.py`: the 5 ms clock, `run()`, `RunResult`
 - [ ] `experiments/view.py`: replay a run with graphics, `--save` to GIF/MP4
