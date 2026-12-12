@@ -46,8 +46,15 @@ e.g. `-DSM_APPROACH_CM=55u`. The default stays the firmware's own.
 step), with plain integers in and out. `make -C firmware` builds it and the
 logic into `build/libmazefw.dylib` (`.so` on Linux); `mazesim/firmware.py`
 runs `make` itself the first time it is needed, so a changed C file is
-rebuilt automatically. `make DEFS=-DSM_APPROACH_CM=55u` builds with another
-setting.
+rebuilt automatically. To run the simulator with another setting, give it
+to Python, which then builds with it:
+
+```
+MAZEFW_DEFS=-DSM_APPROACH_CM=55u uv run python -m experiments.batch
+```
+
+Without `MAZEFW_DEFS` the next run builds the firmware's own values again.
+(`make DEFS=...` alone only builds: Python's own `make` replaces it.)
 
 ## Patches
 

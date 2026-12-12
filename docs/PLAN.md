@@ -153,6 +153,11 @@ score is set against the firmware's own on the same mazes.
       `mazesim/tracks.py`), its runs saved (`experiments/test_track.py`) and
       watched side by side (`experiments/view.py --compare`); training runs
       it before and at every checkpoint (`runs/<name>/test_track.csv`)
+- [x] (JG) Why safe gets stuck on the comparison track: gyro drift puts the
+      firmware's heading reference ~4° off after ~85 s, and on the long
+      straight on the way back the robot meets a corner head on
+      (`docs/reference.md`). Not a broad problem: a drift-free gyro
+      finishes no more of the mixed-size set
 - [ ] Train a policy that beats the reference on held-out mazes, also as
       the C network
 - [ ] On the robot (the team's call): the policy in Styrmodul, switched on
