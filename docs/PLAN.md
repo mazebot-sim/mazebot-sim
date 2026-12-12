@@ -143,6 +143,10 @@ score is set against the firmware's own on the same mazes.
       (`firmware/policy/`), its observation computed there for training
       too, export of a trained model (`rl/export.py`), and the simulator
       running the C network (`experiments/batch.py --policy ... --c`)
+- [x] Comparison track: the team's largest buildable maze (7 x 9,
+      `mazesim/tracks.py`), its runs saved (`experiments/test_track.py`) and
+      watched side by side (`experiments/view.py --compare`); training runs
+      it before and at every checkpoint (`runs/<name>/test_track.csv`)
 - [ ] Train a policy that beats the reference on held-out mazes, also as
       the C network
 - [ ] On the robot (the team's call): the policy in Styrmodul, switched on

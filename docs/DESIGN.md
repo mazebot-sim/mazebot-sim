@@ -249,6 +249,7 @@ traces; `--save run.mp4` writes a video instead.
 mazesim/
   params.py     measured parameters, each with its source (exists)
   maze.py       maze generator (exists)
+  tracks.py     hand-built tracks by name: `test`, the comparison track (exists)
   geometry.py   rays and segments (exists)
   robot.py      motion model and outline (exists)
   sensors.py    IR and gyro in centimetres and degrees (exists)
@@ -262,7 +263,7 @@ firmware/
   sim_api.c     the layer Python calls
   patches/      fixes not yet in the course repository, applied when building
   Makefile, update.sh, README.md
-experiments/    drive_path.py, batch.py, view.py (exist)
+experiments/    drive_path.py, batch.py, view.py, test_track.py, runfile.py (exist)
 rl/             env.py, train.py: Gymnasium environment and training (milestone 4)
 data/           measurements (see data/README.md)
 runs/           output, ignored by git
