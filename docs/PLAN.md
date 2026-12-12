@@ -65,13 +65,13 @@ simulator reports when it touches a wall.
 Done when: the real `state_machine_step()` drives a simulated robot through a
 whole maze, shown as a GIF in the README.
 
-See [`DESIGN.md`](DESIGN.md) for how these fit together. Waits for the
-course project's firmware to be finished (`decisions.md`); until then, only
-the tasks that do not need it.
+See [`DESIGN.md`](DESIGN.md) for how these fit together. The course
+project's firmware is finished and copied into `firmware/vendor/`
+(`decisions.md` 2026-12-12).
 
 - [x] Python 3.12 with `uv`
 - [x] Decide the open questions at the end of `DESIGN.md`
-- [ ] Copy `styrmodul/logic`, `sensormodul/logic` and `protocol` into
+- [x] Copy `styrmodul/logic`, `sensormodul/logic` and `protocol` into
       `firmware/vendor/`, with the commit hash in `firmware/README.md`
 - [ ] `firmware/sim_api.c` and `firmware/Makefile`: one shared library
 - [ ] `mazesim/firmware.py`: load it with `ctypes`
