@@ -4,16 +4,20 @@ robot's real firmware in the loop and a policy driving its corridors.
 The firmware runs the attempt as on the robot: it searches, stops and
 rotates at nodes, picks the object up, backs out and drives the route back.
 Wherever it would drive a corridor with its PID (both walls, forward, not
-yet slowing for an opening or braking), it asks the policy instead, every
-25 ms Styrmodul step (firmware/sim_api.c). Each such step is one step here.
+braking for an opening or the finish), it asks the policy, every 25 ms
+Styrmodul step (firmware/sim_api.c). Each such step is one step here. The
+policy builds on the PID: its action corrects the PID's PWM, so an action
+of 0 drives as the firmware does. While it drives, demon's active wall
+brake is off: the speed up to the firmware's stop at a node is the
+policy's (firmware/patches/0003).
 
-Action, two numbers in [-1, 1], bounded so the policy can only steer:
-    speed   the mean PWM, from PWM_FLOOR (-1) to 255 (+1)
-    steer   half the difference between the sides, up to the PID's own
-            limit (PID_OUTPUT_LIMIT); positive steers left, as the PID's u
-Both sides stay forward and between PWM_FLOOR and 255. The action is
-rounded to Q12 and turned into PWM exactly as policy_pwm() does on the
-robot (firmware/policy/policy.c).
+Action, two numbers in [-1, 1], corrections to the PID's PWM:
+    speed   added to both sides, up to SPEED_MAX PWM
+    steer   taken from the left and added to the right, up to the PID's
+            own limit (PID_OUTPUT_LIMIT); positive steers left, as the PID's u
+Both sides stay forward and between PWM_FLOOR (or the PID's own, if lower)
+and 255. The action is rounded to Q12 and applied exactly as policy_pwm()
+does on the robot (firmware/policy/policy.c).
 
 Observation (OBS_SIZE floats), only what Styrmodul itself knows, computed
 by the same C code that would run there (policy_observe()), Q12 / 4096:
@@ -54,6 +58,7 @@ from mazesim.params import G05, RobotParams, randomised
 PWM_FLOOR = 30                # policy.h POLICY_PWM_FLOOR; guess: well above pwm_start (9)
 PWM_MAX = 255
 PID_OUTPUT_LIMIT = 127        # policy.h POLICY_STEER_MAX, styrmodul/pid.h: the PID's largest steering
+SPEED_MAX = 128               # policy.h POLICY_SPEED_MAX: speed 1.0 adds this to both sides
 SEARCH_TIME_WEIGHT = 0.05     # per second of search: not scored, only kept from crawling
 FAIL_PENALTY = 100.0          # an attempt that does not finish, worse than any finished score
 TRAIN_SEEDS = 10_000_000      # training mazes: TRAIN_SEED_START + 0..TRAIN_SEEDS-1
@@ -73,16 +78,15 @@ def to_q12(action) -> tuple[int, int]:
     return tuple(round(float(np.clip(a, -1.0, 1.0)) * fw.POLICY_ONE) for a in action)
 
 
-def to_pwm(action) -> tuple[int, int]:
-    """The action as left and right PWM, both forward: policy_pwm() in
-    policy.c, which a test holds this to."""
+def to_pwm(action, pid_left: int, pid_right: int) -> tuple[int, int]:
+    """The PID's PWM corrected by the action: policy_pwm() in policy.c,
+    which a test holds this to."""
     speed, steer = to_q12(action)
-    one = fw.POLICY_ONE
-    base = (speed + one) * (PWM_MAX - PWM_FLOOR)
-    u = steer * 2 * PID_OUTPUT_LIMIT
-    left = PWM_FLOOR + _div_round(base - u, 2 * one)
-    right = PWM_FLOOR + _div_round(base + u, 2 * one)
-    return min(PWM_MAX, max(PWM_FLOOR, left)), min(PWM_MAX, max(PWM_FLOOR, right))
+    d, u = speed * SPEED_MAX, steer * PID_OUTPUT_LIMIT
+
+    def side(pid: int, v: int) -> int:
+        return min(PWM_MAX, max(min(PWM_FLOOR, pid), pid + _div_round(v, fw.POLICY_ONE)))
+    return side(pid_left, d - u), side(pid_right, d + u)
 
 
 class MazeEnv(gym.Env):
@@ -139,7 +143,7 @@ class MazeEnv(gym.Env):
     def step(self, action):
         prev = self._decision
         try:
-            decision = self._steps.send(to_pwm(action))
+            decision = self._steps.send(to_q12(action))
         except StopIteration as done:
             self._steps = None
             return self._end(prev, done.value)
@@ -208,12 +212,12 @@ def load(spec: str):
 
 class Driver:
     """A trained model as sim.run()'s policy, for one run: sees what the
-    environment would show it and answers the PWM. Deterministic, as when
-    evaluating."""
+    environment would show it and answers its action, Q12. Deterministic,
+    as when evaluating."""
 
     def __init__(self, model, profile: int):
         self.model, self.profile = model, profile      # the profile is in the observation
 
     def __call__(self, d: sim.Decision) -> tuple[int, int]:
         action, _ = self.model.predict(observe(d), deterministic=True)
-        return to_pwm(action)
+        return to_q12(action)

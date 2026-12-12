@@ -125,18 +125,19 @@ void policy_act(const policy_net_t *net, const int16_t obs[POLICY_OBS], int16_t 
     }
 }
 
-static uint8_t pwm_clamp(int32_t v)
+static uint8_t pwm_clamp(int32_t v, uint8_t pid)
 {
-    const int32_t lo = (int32_t)POLICY_PWM_FLOOR, hi = (int32_t)POLICY_PWM_MAX;
+    const int32_t lo = pid < POLICY_PWM_FLOOR ? pid : (int32_t)POLICY_PWM_FLOOR;
+    const int32_t hi = (int32_t)POLICY_PWM_MAX;
     return (uint8_t)(v < lo ? lo : v > hi ? hi : v);
 }
 
-void policy_pwm(const int16_t action[POLICY_ACT], uint8_t *left, uint8_t *right)
+void policy_pwm(const int16_t action[POLICY_ACT], uint8_t pid_left, uint8_t pid_right,
+                uint8_t *left, uint8_t *right)
 {
-    /* base = FLOOR + (speed + 1) / 2 * (MAX - FLOOR), u = steer * STEER_MAX,
-     * left = base - u, right = base + u; in units of 1 / (2 * POLICY_ONE). */
-    int32_t base = ((int32_t)action[0] + POLICY_ONE) * (int32_t)(POLICY_PWM_MAX - POLICY_PWM_FLOOR);
-    int32_t u = (int32_t)action[1] * (int32_t)(2u * POLICY_STEER_MAX);
-    *left = pwm_clamp((int32_t)POLICY_PWM_FLOOR + div_round(base - u, 2 * POLICY_ONE));
-    *right = pwm_clamp((int32_t)POLICY_PWM_FLOOR + div_round(base + u, 2 * POLICY_ONE));
+    /* In units of 1 / POLICY_ONE: d = speed * SPEED_MAX, u = steer * STEER_MAX. */
+    int32_t d = (int32_t)action[0] * (int32_t)POLICY_SPEED_MAX;
+    int32_t u = (int32_t)action[1] * (int32_t)POLICY_STEER_MAX;
+    *left = pwm_clamp((int32_t)pid_left + div_round(d - u, POLICY_ONE), pid_left);
+    *right = pwm_clamp((int32_t)pid_right + div_round(d + u, POLICY_ONE), pid_right);
 }

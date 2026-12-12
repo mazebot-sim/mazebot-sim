@@ -219,17 +219,20 @@ traces; `--save run.mp4` writes a video instead.
   as a large penalty.
 - **Learning** (`rl/`, milestone 4): a Gymnasium environment around a whole
   attempt with the firmware in the loop. While the firmware drives a
-  corridor, the policy sets both sides' PWM every 25 ms instead, searching
-  and on the way back, and it chooses how far to back out of the goal's dead
+  corridor, the policy corrects the PID's PWM every 25 ms (speed and
+  steering added to the PID's own, so no correction drives as the firmware
+  does), searching and on the way back, and it chooses how far to back out of the goal's dead
   end; the firmware keeps the navigation, stopping and rotating at nodes,
   and the pick-up. The policy drives only where the PID would: in
-  `CORRIDOR_PID` with both walls, forward, before the firmware slows or
-  brakes for an opening, a wall or the finish (`firmware/sim_api.c`,
-  `ctrl_step_policy()`). The firmware's distance estimates count from its
+  `CORRIDOR_PID` with both walls, forward, not while the firmware brakes
+  for an opening or the finish (`firmware/sim_api.c`,
+  `ctrl_step_policy()`). While it drives, demon's active wall brake is off
+  (`firmware/patches/0003`): the speed up to the firmware's stop at a node
+  is the policy's. The firmware's distance estimates count from its
   motor commands, so the distances it counted at the end of a policy step
   are redone with the policy's PWM, as on a robot that runs the policy.
   `sim.attempt()` is `sim.run()` as a generator, so the environment can
-  hand each step's PWM in. Reward: the competition score, the timed way
+  hand each step's action in. Reward: the competition score, the timed way
   back plus 5 s per wall touch over the whole attempt, with a small weight
   on the search time; an attempt that does not finish costs the rest of the
   10 minutes plus a penalty, so failing early never pays (`rl/env.py`).

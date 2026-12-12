@@ -28,14 +28,27 @@ class PolicyInTheLoop(unittest.TestCase):
 
     def test_policy_drives_corridors_only(self):
         maze = mz.generate(4, 4, seed=2)
-        r = sim.run(maze, seed=2, profile=fw.PROFILE_SAFE, trace=True, policy=lambda d: (150, 140))
+        faster = fw.POLICY_ONE // 2                              # +64 PWM on both sides
+        r = sim.run(maze, seed=2, profile=fw.PROFILE_SAFE, trace=True, policy=lambda d: (faster, 0))
         used = [f.out for f in r.trace if f.out.policy]
         self.assertGreater(len(used), 100)
         for out in used:
             self.assertEqual(out.state, 2)                       # STATE_CORRIDOR_PID
-            self.assertEqual(out.motors, (150, fw.DIR_FORWARD, 140, fw.DIR_FORWARD))
+            self.assertEqual((out.left_dir, out.right_dir), (fw.DIR_FORWARD, fw.DIR_FORWARD))
+        self.assertGreater(sum(o.left_pwm + o.right_pwm for o in used) / len(used) / 2, 90 + 60)
         # Turns, nodes and the pick-up stay the firmware's.
         self.assertTrue(any(not f.out.policy and f.out.state != 2 for f in r.trace))
+
+    def test_no_correction_drives_as_the_firmware(self):
+        """The policy builds on the PID: an action of 0 is the PID's own PWM.
+        In safe nothing else changes; demon's active wall brake is off while
+        a policy drives (firmware/patches/0003)."""
+        maze = mz.generate(4, 4, seed=2)
+        own = sim.run(maze, seed=2, profile=fw.PROFILE_SAFE, trace=True)
+        zero = sim.run(maze, seed=2, profile=fw.PROFILE_SAFE, trace=True, policy=lambda d: (0, 0))
+        self.assertTrue(any(f.out.policy for f in zero.trace))
+        self.assertEqual([f.out.motors for f in own.trace], [f.out.motors for f in zero.trace])
+        self.assertEqual((own.outcome, own.score), (zero.outcome, zero.score))
 
     def test_decisions_see_the_way_back(self):
         maze = mz.generate(4, 4, seed=1)
@@ -52,12 +65,15 @@ class PolicyInTheLoop(unittest.TestCase):
 class MazeEnvTest(unittest.TestCase):
 
     def test_to_pwm_bounds(self):
-        self.assertEqual(rl_env.to_pwm([1, 0]), (255, 255))
-        self.assertEqual(rl_env.to_pwm([-1, 0]), (rl_env.PWM_FLOOR, rl_env.PWM_FLOOR))
-        left, right = rl_env.to_pwm([0, 1])
+        self.assertEqual(rl_env.to_pwm([0, 0], 120, 97), (120, 97))   # the PID's own
+        self.assertEqual(rl_env.to_pwm([1, 0], 200, 200), (255, 255))
+        self.assertEqual(rl_env.to_pwm([-1, 0], 90, 90), (rl_env.PWM_FLOOR, rl_env.PWM_FLOOR))
+        self.assertEqual(rl_env.to_pwm([0.5, 0], 90, 90), (154, 154))
+        self.assertEqual(rl_env.to_pwm([-1, 0], 20, 90), (20, rl_env.PWM_FLOOR))  # never below the PID's
+        left, right = rl_env.to_pwm([0, 1], 120, 120)
         self.assertLess(left, right)                             # positive steers left
         for a in ([5, -5], [-3, 3], [0.2, -0.7]):
-            for pwm in rl_env.to_pwm(a):
+            for pwm in rl_env.to_pwm(a, 120, 120):
                 self.assertTrue(rl_env.PWM_FLOOR <= pwm <= 255)
 
     def test_gymnasium_checker(self):

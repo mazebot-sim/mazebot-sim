@@ -93,10 +93,11 @@ class SameAsTraining(unittest.TestCase):
     def test_pwm_as_in_python(self):
         one = fw.POLICY_ONE
         grid = [-one, -one + 1, -2049, -2048, -1, 0, 1, 7, 2048, one - 1, one]
-        for speed in grid:
-            for steer in grid:
-                self.assertEqual(fw.policy_pwm(speed, steer),
-                                 rl_env.to_pwm([speed / one, steer / one]), (speed, steer))
+        for pid in ((90, 90), (150, 60), (20, 200), (255, 255), (0, 40), (128, 127)):
+            for speed in grid:
+                for steer in grid:
+                    self.assertEqual(fw.policy_pwm(speed, steer, *pid),
+                                     rl_env.to_pwm([speed / one, steer / one], *pid), (speed, steer, pid))
 
     def test_observation(self):
         maze = mz.generate(4, 4, seed=1)
@@ -136,7 +137,8 @@ class Export(unittest.TestCase):
                         seed=0, device="cpu")
 
     def test_c_runs_as_the_model(self):
-        """The exported network drives like the model: same PWM, give or take one."""
+        """The exported network drives like the model: same PWM, give or take
+        one, on a PID's PWM of 120 both sides."""
         from rl import export
         weights = export.quantise(self.model)
         maze = mz.generate(4, 4, seed=5)
@@ -146,8 +148,9 @@ class Export(unittest.TestCase):
 
         def compare(d):
             mine = driver(d)
-            speed, steer = fw.policy_act(net, d.features)
-            diffs.append(max(abs(a - b) for a, b in zip(mine, fw.policy_pwm(speed, steer), strict=True)))
+            c = fw.policy_act(net, d.features)
+            diffs.append(max(abs(a - b) for a, b in zip(fw.policy_pwm(*mine, 120, 120),
+                                                          fw.policy_pwm(*c, 120, 120), strict=True)))
             return mine
         sim.run(maze, seed=5, profile=fw.PROFILE_DEMON, policy=compare)
         self.assertGreater(len(diffs), 100)

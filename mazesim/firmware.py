@@ -10,9 +10,9 @@ its Styrmodul. The simulator calls, on its own clock:
 A learned policy (rl/) can drive the corridors in place of the PID:
 policy_obs() says whether the latest step was corridor driving,
 policy_features() is the observation it is shown (computed in C,
-firmware/policy/policy.c, as the robot would), and step(policy=(left,
-right)) uses its PWM when the step ends in corridor driving
-(firmware/sim_api.c). With set_net() and step(net=True) the integer network
+firmware/policy/policy.c, as the robot would), and step(policy=(speed,
+steer)) applies its action, Q12 corrections, to the PID's PWM when the step
+ends in corridor driving (firmware/sim_api.c). With set_net() and step(net=True) the integer network
 in C drives instead, as it would on Styrmodul.
 
 The library is built with `make -C firmware` the first time it is needed,
@@ -79,7 +79,7 @@ def _load():
         lib.ctrl_step.argtypes = [p, i32p]
         lib.sim_linearise.restype = ctypes.c_int32
         lib.sim_linearise.argtypes = [ctypes.c_int32, ctypes.c_int32]
-        lib.ctrl_step_policy.argtypes = [p, i32p, ctypes.c_uint8, ctypes.c_uint8]
+        lib.ctrl_step_policy.argtypes = [p, i32p, ctypes.c_int16, ctypes.c_int16]
         lib.sim_policy_obs.argtypes = [p, i32p]
         i16p = ctypes.POINTER(ctypes.c_int16)
         lib.sim_policy_features.argtypes = [p, i16p]
@@ -87,7 +87,7 @@ def _load():
         lib.sim_policy_net_size.argtypes = []
         lib.sim_set_net.argtypes = [p, i16p]
         lib.sim_policy_act.argtypes = [i16p, i16p, i16p]
-        lib.sim_policy_pwm.argtypes = [ctypes.c_int16, ctypes.c_int16, i32p]
+        lib.sim_policy_pwm.argtypes = [ctypes.c_int16, ctypes.c_int16, ctypes.c_uint8, ctypes.c_uint8, i32p]
         lib.ctrl_step_net.argtypes = [p, i32p]
         lib.sim_route.restype = ctypes.c_int32
         lib.sim_route.argtypes = [p, ctypes.POINTER(ctypes.c_uint8)]
@@ -165,10 +165,10 @@ def policy_act(net, obs) -> tuple[int, int]:
     return a[0], a[1]
 
 
-def policy_pwm(speed: int, steer: int) -> tuple[int, int]:
-    """Speed and steer (Q12) as left and right PWM, as Styrmodul would."""
+def policy_pwm(speed: int, steer: int, pid_left: int, pid_right: int) -> tuple[int, int]:
+    """The PID's PWM corrected by speed and steer (Q12), as Styrmodul would."""
     out = (ctypes.c_int32 * 2)()
-    _load().sim_policy_pwm(speed, steer, out)
+    _load().sim_policy_pwm(speed, steer, pid_left, pid_right, out)
     return out[0], out[1]
 
 
@@ -219,9 +219,9 @@ class Firmware:
         self._lib.sim_set_net(self._h, net)
 
     def step(self, policy: tuple[int, int] | None = None, net: bool = False) -> Outputs:
-        """Styrmodul, one 25 ms tick. policy: left and right PWM, both
-        forward, used in place of the PID's when the step ends in corridor
-        driving. net: the integer network of set_net() drives there instead."""
+        """Styrmodul, one 25 ms tick. policy: speed and steer corrections,
+        Q12, applied to the PID's PWM when the step ends in corridor driving.
+        net: the integer network of set_net() drives there instead."""
         o = self._out
         if net:
             self._lib.ctrl_step_net(self._h, o)
