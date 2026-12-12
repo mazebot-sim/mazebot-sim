@@ -39,9 +39,9 @@ pip, and commit `pyproject.toml` and `uv.lock` together.
 - **Every value in `mazesim/params.py` says where it came from:** measured
   (with date), derived, or guess (with the measurement that would replace
   it). Never invent a measurement.
-- **The robot's firmware is not in this repository yet,** and nothing that
-  needs it is built until the course project's firmware is finished
-  (`docs/decisions.md`). Do not copy it in or write code that depends on it.
+- **The robot's firmware is copied into `firmware/vendor/`** from the course
+  repository (`firmware/README.md`). Never edit it by hand: change it there
+  and run `firmware/update.sh`, and record the commit in `firmware/README.md`.
 - **Standard library only** in `mazesim/` until milestone 2; the simulator
   core never imports matplotlib (`docs/DESIGN.md`, fast without graphics).
 - **Commit messages:** one short line saying what changed. No AI
