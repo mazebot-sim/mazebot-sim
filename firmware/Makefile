@@ -1,4 +1,5 @@
-# Builds the robot's firmware logic and sim_api.c into one shared library,
+# Builds the robot's firmware logic, sim_api.c and the learned policy
+# (policy/, our own code) into one shared library,
 # build/libmazefw.dylib on macOS or .so on Linux, for mazesim/firmware.py.
 # Settings can be changed without touching the code: make DEFS=-DSM_APPROACH_CM=55u
 #
@@ -12,11 +13,11 @@ LIB     := build/libmazefw.$(EXT)
 VENDOR  := $(wildcard vendor/*/*.c vendor/*/*.h)
 PATCHES := $(sort $(wildcard patches/*.patch))
 STAMP   := build/src/.patched
-SRC     := sim_api.c $(patsubst vendor/%,build/src/%,$(filter %.c,$(VENDOR)))
-INC     := -Ibuild/src/protocol -Ibuild/src/styrmodul -Ibuild/src/sensormodul
+SRC     := sim_api.c policy/policy.c $(patsubst vendor/%,build/src/%,$(filter %.c,$(VENDOR)))
+INC     := -Ipolicy -Ibuild/src/protocol -Ibuild/src/styrmodul -Ibuild/src/sensormodul
 DEFFILE := build/defs.txt   # the DEFS of the last build: other DEFS, or none, rebuild
 
-$(LIB): $(STAMP) $(DEFFILE) sim_api.c Makefile
+$(LIB): $(STAMP) $(DEFFILE) sim_api.c $(wildcard policy/*.c policy/*.h) Makefile
 	$(CC) $(CFLAGS) $(DEFS) $(INC) -shared -o $@ $(SRC)
 
 $(STAMP): $(VENDOR) $(PATCHES) $(wildcard patches) Makefile   # the folder: a removed patch rebuilds too

@@ -107,7 +107,7 @@ class MazeEnvTest(unittest.TestCase):
 
         class Recording(rl_env.Driver):
             def __call__(self, d):
-                got.append(rl_env.observe(d, self.prev or d.telemetry, self.profile))
+                got.append(rl_env.observe(d))
                 return super().__call__(d)
         got = []
         maze = mz.generate(4, 4, seed=1)

@@ -109,17 +109,22 @@ class Decision(NamedTuple):
     t: float                        # s since power-on
     telemetry: fw.Telemetry         # what the firmware last got
     obs: fw.PolicyObs               # the firmware's side: heading error, route, PWM
+    features: tuple                 # the policy's observation, Q12, as Styrmodul computes it
     touches: int                    # wall touches counted so far
     t_lift: float | None            # when the object was lifted: the timed way back
 
 
 def run(maze: mz.Maze, seed: int = 0, profile: int = fw.PROFILE_SAFE, speed: int = 90,
         p: RobotParams = G05, trace: bool = False, max_attempt: float = MAX_ATTEMPT,
-        policy=None) -> RunResult:
+        policy=None, net=None) -> RunResult:
     """One attempt. policy: called with a Decision at every Styrmodul step
     that drives a corridor, returns left and right PWM (both forward) or
-    None for the PID's own; None: the firmware alone."""
-    steps = attempt(maze, seed, profile, speed, p, trace, max_attempt, policy is not None)
+    None for the PID's own; None: the firmware alone. net: the integer
+    network's weights (rl/export.py) drive the corridors in C instead, as on
+    the robot."""
+    if policy is not None and net is not None:
+        raise ValueError("a policy or a net, not both")
+    steps = attempt(maze, seed, profile, speed, p, trace, max_attempt, policy is not None, net)
     try:
         decision = next(steps)
         while True:
@@ -130,18 +135,21 @@ def run(maze: mz.Maze, seed: int = 0, profile: int = fw.PROFILE_SAFE, speed: int
 
 def attempt(maze: mz.Maze, seed: int = 0, profile: int = fw.PROFILE_SAFE, speed: int = 90,
             p: RobotParams = G05, trace: bool = False, max_attempt: float = MAX_ATTEMPT,
-            ask: bool = False):
+            ask: bool = False, net=None):
     """run() as a generator, for a caller that cannot be called back (a
     Gymnasium environment): with ask, yields a Decision at every corridor
     step and takes the PWM (or None) through send(); returns the RunResult."""
     firmware = fw.Firmware()
+    if net is not None:
+        firmware.set_net(fw.net_array(net))
     try:
-        return (yield from _attempt(firmware, maze, seed, profile, speed, p, trace, max_attempt, ask))
+        return (yield from _attempt(firmware, maze, seed, profile, speed, p, trace, max_attempt, ask,
+                                    net is not None))
     finally:
         firmware.close()
 
 
-def _attempt(firmware, maze, seed, profile, speed, p, trace, max_attempt, ask):
+def _attempt(firmware, maze, seed, profile, speed, p, trace, max_attempt, ask, net):
     rng = random.Random(seed)
     sensors = RawSensors(maze, p, rng)
     walls, contacts = WallIndex(maze), Contacts()
@@ -169,8 +177,9 @@ def _attempt(firmware, maze, seed, profile, speed, p, trace, max_attempt, ask):
             if ask and started:
                 obs = firmware.policy_obs()
                 if obs.corridor:
-                    action = yield Decision(t, firmware.telemetry(), obs, contacts.touches, t_lift)
-            out = firmware.step(action)
+                    action = yield Decision(t, firmware.telemetry(), obs, firmware.policy_features(),
+                                            contacts.touches, t_lift)
+            out = firmware.step(action, net=net and started)
             motors = out.motors
             if trace:
                 rows.append(Frame(t, state, firmware.telemetry(), out, firmware.route(),

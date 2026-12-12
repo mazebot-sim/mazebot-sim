@@ -9,7 +9,8 @@ the share finished, the competition score and the wall touches.
 With --policy a trained model (rl/) drives the corridors, on the same mazes
 and seeds, so its table sets straight against the firmware's own
 (docs/reference.md). It needs the rl extra, or the gym extra for
-'constant:SPEED,STEER'.
+'constant:SPEED,STEER'. Add --c to run it as the robot would: the integer
+network in C (rl/export.py, firmware/policy/policy.c).
 
 Maze seeds 1..N are the evaluation set: the reference score and every
 comparison use them. Training (milestone 4) draws its mazes from
@@ -46,6 +47,7 @@ class Job:
     cols: int = COLS
     rows: int = ROWS
     policy: str | None = None         # a trained model (.zip) or 'constant:SPEED,STEER'; None: the PID
+    c: bool = False                   # the policy as the integer network in C
 
 
 _models = {}                          # per worker process: each model is loaded once
@@ -62,8 +64,12 @@ def run_one(job: Job) -> dict:
     """One attempt; the run's seed is the maze's, so a row can be replayed."""
     maze = mz.generate(job.cols, job.rows, seed=job.maze_seed)
     profile = PROFILES[job.profile]
-    policy = _driver(job.policy, profile) if job.policy else None
-    r = sim.run(maze, seed=job.maze_seed, profile=profile, policy=policy)
+    if job.policy and job.c:
+        from rl import export
+        r = sim.run(maze, seed=job.maze_seed, profile=profile, net=export.weights(job.policy))
+    else:
+        policy = _driver(job.policy, profile) if job.policy else None
+        r = sim.run(maze, seed=job.maze_seed, profile=profile, policy=policy)
     return {"profile": job.profile, "maze_seed": job.maze_seed, "cols": job.cols, "rows": job.rows,
             "outcome": r.outcome, "score": r.score, "timed": r.timed, "search_time": r.search_time,
             "time": r.time, "touches_search": r.touches_search, "touches_return": r.touches_return}
@@ -131,11 +137,15 @@ def main(argv=None):
     ap.add_argument("--name", default=None, help="output: runs/batch_<name>.csv")
     ap.add_argument("--policy", default=None,
                     help="a trained model (.zip) or 'constant:SPEED,STEER' drives the corridors")
+    ap.add_argument("--c", action="store_true",
+                    help="run the policy as the integer network in C, as the robot would")
     args = ap.parse_args(argv)
     profiles = args.profiles.split(",")
     if args.policy and "super" in profiles:
         ap.error("a policy drives safe and demon only (rl/env.py)")
-    jobs = [Job(p, s, args.cols, args.rows, args.policy)
+    if args.c and not args.policy:
+        ap.error("--c needs --policy")
+    jobs = [Job(p, s, args.cols, args.rows, args.policy, args.c)
             for p in profiles for s in range(1, args.mazes + 1)]
     start = time.time()
     rows = run_batch(jobs, args.workers)
