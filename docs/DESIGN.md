@@ -43,8 +43,9 @@ time. Walls are line segments.
 Each side follows its commanded speed (from the measured speed line) with a
 first-order lag; rotation on the spot can slide sideways; backing has its
 own speed factor until it is measured (B6), since the firmware backs out of
-the goal's dead end in every profile (since 2026-12-03). Collision: the
-robot's outline (a rectangle from `params.py`) against the wall segments.
+the goal's dead end in every profile (since 2026-12-03). Collision
+(`mazesim/walls.py`, exists): the robot's outline, two rectangles from
+`params.py` (the body and the fork), against the wall segments.
 
 ### Sensor physics (`mazesim/sensors.py`)
 
@@ -219,12 +220,13 @@ mazesim/
   sensors.py    IR, gyro, tape: world to raw readings
   firmware.py   ctypes wrapper of the firmware library
   sim.py        the clock, run(), RunResult
-  plot.py       plots and animation
+  walls.py      wall contact, touches, stuck (exists)
+  plot.py       a maze and a driven path as SVG (exists)
 firmware/
   vendor/       copy of the robot's logic and protocol
   sim_api.c     the layer Python calls
   Makefile, update.sh, README.md
-experiments/    validate.py, batch.py, tune.py, train.py, view.py
+experiments/    drive_path.py (exists), validate.py, batch.py, tune.py, train.py, view.py
 data/           measurements (see data/README.md)
 runs/           output, ignored by git
 tests/

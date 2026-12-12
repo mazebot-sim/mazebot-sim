@@ -1,28 +1,38 @@
 """Random mazes that follow the competition's track rules (Ban- och tävlingsspecifikation
 ver 1.0, 2026-11-30, reviewed, not yet signed as approved):
 
-- corridors one cell (40 cm) wide, only 90 degree turns, no rooms [2.9, 2.10]
+- corridors one cell wide, 40 +- 2 cm: each maze draws its width [2.9];
+  only 90 degree turns, no rooms [2.10]
 - no loops [2.8]: the open passages form a spanning tree of the cells
 - at most one four-way crossing [2.11]
 - dead ends allowed [2.12]; the goal sits at the end of one [3.3]
-- one entrance, which is also the exit [2.7]
+- one entrance, which is also the exit [2.7], with the start/finish line
+  across it [2.6]; the goal's object and tape T as in figure 2 [3.3-3.6]
 
 Cells are (col, row), with row 0 at the bottom. Directions are N, E, S, W.
+Walls are lines with no thickness, so a cell's side is the corridor width.
 """
 from __future__ import annotations
 
 import random
 from dataclasses import dataclass, field
 
-CELL = 0.40  # metres, corridor width [2.9]
+CELL = 0.40                # metres, nominal corridor width [2.9]
+WIDTH_MIN, WIDTH_MAX = 0.38, 0.42   # each maze draws its width in this range [2.9]
 
-# Tape and goal, from ver 1.0 (figures 1 and 2). Not placed in the maze yet:
-# that is the milestone 1 task "goal table and T in the maze".
+# Tape and goal, from ver 1.0 (figures 1 and 2; the figures are not to scale).
 START_LINE_LENGTH = 0.08   # start/finish line across the entrance, centred, ~8 cm
                            # long: narrower than the ~11 cm tape sensor [2.6, figure 1]
 T_BAR_WIDTH = 0.08         # the goal T's cross bar, centred between the walls [3.4, figure 2]
-T_TO_OBJECT = 0.05         # cross bar to the object, the fork's length [3.6]
-OBJECT_FROM_END = 0.20     # end wall to the object; it is as far from all three walls [3.3, figure 2]
+T_TO_OBJECT = 0.05         # cross bar to the object's near edge, the fork's length [3.6]
+OBJECT_FROM_END = 0.20     # end wall to the object's centre; as far from all three walls
+                           # [3.3, figure 2]
+OBJECT_SIZE = 0.05         # guess: the square in figure 2 (not to scale); its size is not given
+TAPE_WIDTH = 0.019         # guess: black electrical tape [2.5] is usually 19 mm wide
+T_STEM_LENGTH = 0.08       # guess: the stem in figure 2 is about as long as the 8 cm bar
+ENTRANCE_STUB = 0.30       # guess: the entrance's side walls go on this far outside the
+                           # maze, room for the robot behind the line (figure 1 shows walls
+                           # beside the line and past it)
 
 N, E, S, W = "N", "E", "S", "W"
 STEP = {N: (0, 1), E: (1, 0), S: (0, -1), W: (-1, 0)}
@@ -37,6 +47,7 @@ class Maze:
     entrance: tuple = (0, 0)                     # cell at the edge
     entrance_dir: str = S                        # side of that cell open to the outside
     goal: tuple = (0, 0)                         # a dead end
+    cell: float = CELL                           # corridor width, metres
 
     def neighbours(self, cell):
         c, r = cell
@@ -51,9 +62,10 @@ class Maze:
 
     def wall_segments(self):
         """Walls as ((x1, y1), (x2, y2)) in metres: every closed cell side, once."""
+        w = self.cell
         segs = []
         for (c, r), dirs in self.open.items():
-            x0, y0, x1, y1 = c * CELL, r * CELL, (c + 1) * CELL, (r + 1) * CELL
+            x0, y0, x1, y1 = c * w, r * w, (c + 1) * w, (r + 1) * w
             sides = {N: ((x0, y1), (x1, y1)), E: ((x1, y0), (x1, y1)),
                      S: ((x0, y0), (x1, y0)), W: ((x0, y0), (x0, y1))}
             for d, seg in sides.items():
@@ -65,13 +77,58 @@ class Maze:
                 if d == E and c < self.cols - 1:
                     continue
                 segs.append(seg)
-        return segs
+        return segs + self._entrance_stub()
+
+    def _side(self, cell, d):
+        """Midpoint of a cell's side, and the unit vector pointing out of it."""
+        c, r = cell
+        ux, uy = STEP[d]
+        return ((c + 0.5 + ux / 2) * self.cell, (r + 0.5 + uy / 2) * self.cell), (ux, uy)
+
+    def _entrance_stub(self):
+        """The entrance's side walls, continued ENTRANCE_STUB outside the maze."""
+        (mx, my), (ux, uy) = self._side(self.entrance, self.entrance_dir)
+        px, py = -uy, ux                                  # along the opening
+        h = self.cell / 2
+        out = (mx + ux * ENTRANCE_STUB, my + uy * ENTRANCE_STUB)
+        return [((mx + px * s * h, my + py * s * h), (out[0] + px * s * h, out[1] + py * s * h))
+                for s in (1, -1)]
+
+    def object_position(self):
+        """Centre of the object at the goal: OBJECT_FROM_END from the end wall,
+        centred between the side walls [3.3]."""
+        (open_dir,) = self.open[self.goal]
+        (ex, ey), (ux, uy) = self._side(self.goal, OPPOSITE[open_dir])   # end wall
+        return ex - ux * OBJECT_FROM_END, ey - uy * OBJECT_FROM_END
+
+    def tape(self):
+        """Tape on the floor as axis-aligned rectangles (x0, y0, x1, y1):
+        the start/finish line, then the goal T's cross bar and stem."""
+        def rect(cx, cy, along, across, ux, uy):
+            hx, hy = (along if ux else across) / 2, (across if ux else along) / 2
+            return (cx - hx, cy - hy, cx + hx, cy + hy)
+
+        (mx, my), (ux, uy) = self._side(self.entrance, self.entrance_dir)
+        line = rect(mx - ux * TAPE_WIDTH / 2, my - uy * TAPE_WIDTH / 2,
+                    TAPE_WIDTH, START_LINE_LENGTH, ux, uy)   # inside the maze, at its edge
+
+        (open_dir,) = self.open[self.goal]
+        ux, uy = STEP[OPPOSITE[open_dir]]                     # towards the end wall
+        ox, oy = self.object_position()
+        near = OBJECT_SIZE / 2 + T_TO_OBJECT                  # object centre to the bar's near edge
+        bar_c = near + TAPE_WIDTH / 2
+        stem_c = near + TAPE_WIDTH + T_STEM_LENGTH / 2
+        bar = rect(ox - ux * bar_c, oy - uy * bar_c, TAPE_WIDTH, T_BAR_WIDTH, ux, uy)
+        stem = rect(ox - ux * stem_c, oy - uy * stem_c, T_STEM_LENGTH, TAPE_WIDTH, ux, uy)
+        return [line, bar, stem]
 
 
-def generate(cols: int, rows: int, seed: int | None = None) -> Maze:
+def generate(cols: int, rows: int, seed: int | None = None, width: float | None = None) -> Maze:
     """A random maze over all cells: randomised depth-first search from the
     entrance, refusing a fourth passage into a cell once one four-way crossing
-    exists. The goal is the dead end farthest from the entrance."""
+    exists. The goal is the dead end farthest from the entrance. The corridor
+    width is drawn last, so a seed gives the same layout as before widths
+    were random; `width` fixes it instead."""
     rng = random.Random(seed)
     maze = Maze(cols, rows, open={(c, r): set() for c in range(cols) for r in range(rows)})
     maze.entrance = (rng.randrange(cols), 0)
@@ -115,6 +172,7 @@ def generate(cols: int, rows: int, seed: int | None = None) -> Maze:
     dist = distances(maze, maze.entrance)
     dead_ends = [c for c in dist if maze.degree(c) == 1 and c != maze.entrance]
     maze.goal = max(dead_ends, key=lambda c: dist[c]) if dead_ends else maze.entrance
+    maze.cell = width if width is not None else rng.uniform(WIDTH_MIN, WIDTH_MAX)
     return maze
 
 
