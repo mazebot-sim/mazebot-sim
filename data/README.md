@@ -48,11 +48,12 @@ What the geometry of 2026-12-12 shows:
   the robot 2 cm left of the middle (`SM_CENTRE_LEFT_CM`). This fits the fork
   hitting the wall in the 180s of 2026-11-18. If the robot really turns about
   the middle between its wheels instead, the numbers shift by about 1 cm.
-- **The robot is probably not all over the finish line when the run ends.**
-  The tape sensor is 24 cm ahead of the rear edge, and the firmware stops
+- **The robot was probably not all over the finish line when the run ended.**
+  The tape sensor is 24 cm ahead of the rear edge, and the firmware stopped
   `SM_LINE_TO_REAR_MM` (200 mm) after seeing the line, leaving the rear about
-  4 cm short of it, plus the line's width, before roll-out and braking. For
-  the course team, not a change here.
+  4 cm short of it, plus the line's width, before roll-out and braking. The
+  simulator now runs 300 mm (`firmware/patches/0002`); the course repository
+  still has 200.
 
 ## Still to measure
 

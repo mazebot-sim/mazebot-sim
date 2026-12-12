@@ -160,6 +160,11 @@ score is set against the firmware's own on the same mazes.
       straight on the way back the robot meets a corner head on
       (`docs/reference.md`). Not a broad problem: a drift-free gyro
       finishes no more of the mixed-size set
+- [x] The finish line: the firmware stopped 200 mm after seeing it, short
+      of the 24 cm from tape sensor to rear plus the 8 cm line, so a
+      slightly slow robot stopped on it (a fifth of safe's attempts with
+      the robot's values drawn). 300 mm (`firmware/patches/0002`); for the
+      course repository too
 - [ ] Train a policy that beats the reference on held-out mazes, also as
       the C network
 - [ ] On the robot (the team's call): the policy in Styrmodul, switched on
