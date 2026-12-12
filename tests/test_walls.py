@@ -1,7 +1,6 @@
 import math
 import random
 import unittest
-from dataclasses import replace
 
 from mazesim import maze as mz
 from mazesim import robot
@@ -57,12 +56,13 @@ class TestWalls(unittest.TestCase):
         self.assertFalse(overlaps(s, m.wall_segments()))
 
     def test_driving_into_the_end_wall_stops_there_and_gets_stuck(self):
-        # Without the pull: pressed on, it turns ~0.85 deg/s and slides along
-        # the wall, so it is not stuck by STUCK_TURN (2 deg in 5 s).
-        m, p = corridor(), replace(G05, pull_curve=0.0, pull_curve_per_speed=0.0)
+        m = corridor()
         s, contacts = run(m, RobotState(x=0.20, y=0.50, theta=math.pi / 2),
-                          (90, FORWARD, 90, FORWARD), 10.0, p)
-        self.assertAlmostEqual(s.y + G05.front_reach, 1.20, places=3)   # fork tip at the wall
+                          (90, FORWARD, 90, FORWARD), 15.0)
+        # The pull slides it ~8 cm right along the end wall into the corner
+        # (by ~7 s), where it stays, turning slowly: stuck after 5 s more.
+        tip = max(y for poly in outline(s) for _, y in poly)
+        self.assertAlmostEqual(tip, 1.20, places=3)            # fork at the wall
         self.assertEqual(contacts.touches, 1)                  # pressed on: still one touch
         self.assertTrue(contacts.stuck)
 
