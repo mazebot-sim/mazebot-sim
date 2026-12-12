@@ -10,7 +10,11 @@ dependencies = []
 viz = ["matplotlib>=3.9"]
 tune = ["optuna"]
 gym = ["gymnasium>=1.0"]                          # the environment alone, for CI
-rl = ["gymnasium>=1.0", "stable-baselines3"]
+rl = [
+    "gymnasium>=1.0",
+    "stable-baselines3",
+    "tqdm>=4.70.1",
+]
 
 [dependency-groups]
 dev = [
