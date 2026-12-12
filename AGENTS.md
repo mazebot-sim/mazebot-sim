@@ -42,6 +42,7 @@ pip, and commit `pyproject.toml` and `uv.lock` together.
 - **The robot's firmware is copied into `firmware/vendor/`** from the course
   repository (`firmware/README.md`). Never edit it by hand: change it there
   and run `firmware/update.sh`, and record the commit in `firmware/README.md`.
+  A fix not yet made there goes in `firmware/patches/` (`firmware/README.md`).
 - **Standard library only** in `mazesim/` until milestone 2; the simulator
   core never imports matplotlib (`docs/DESIGN.md`, fast without graphics).
 - **Commit messages:** one short line saying what changed. No AI

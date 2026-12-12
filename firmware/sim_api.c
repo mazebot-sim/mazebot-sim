@@ -159,3 +159,13 @@ int32_t sim_linearise(int32_t channel, int32_t adc)
 {
     return linearise_channel((ir_sensor_t)channel, (uint16_t)adc);
 }
+
+/* Styrmodul's route (route.h), for traces: the moves from the entrance,
+ * oldest first, into out (ROUTE_MAX at most). Returns how many. */
+int32_t sim_route(const sim_t *s, uint8_t out[ROUTE_MAX])
+{
+    for (uint8_t i = 0; i < s->sm.route.n; i++) {
+        out[i] = s->sm.route.moves[i];
+    }
+    return s->sm.route.n;
+}

@@ -98,6 +98,9 @@ project's firmware is finished and copied into `firmware/vendor/`
 - [ ] Reference score: the firmware as it is, in each run profile (safe,
       demon, super demon), over a fixed set of mazes
 - [x] IR reading lost when the wall is more than ~45° askew (S1b estimate)
+- [x] Firmware bugs the simulator finds go in `firmware/patches/` until
+      fixed in the course repository: the way back after backing out of
+      the goal (`firmware/README.md`)
 - [ ] `experiments/view.py`: replay a run with graphics, `--save` to GIF/MP4
 - [x] CI: add the firmware build
 

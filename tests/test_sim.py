@@ -23,6 +23,14 @@ class TestRun(unittest.TestCase):
         self.assertIsNotNone(r.search_time)
         self.assertNotIn(r.outcome, (sim.MISSED, sim.LOST, sim.TIMEOUT))
 
+    def test_way_back_after_backing_out(self):
+        """Backed out of the goal facing it, the robot turns right and must
+        turn right again at the next corner (patches/0001): without the patch
+        the second opening is blanked, it gets lost and takes the T for the
+        finish line."""
+        r = sim.run(mz.generate(4, 4, seed=6), seed=6, profile=fw.PROFILE_SAFE)
+        self.assertEqual(r.outcome, sim.FINISHED)
+
     def test_score_counts_every_touch(self):
         r = sim.RunResult(sim.FINISHED, None, 4.0, 10.0, 15.0, 1, 2, 0, 0)
         self.assertEqual(r.touches, 3)

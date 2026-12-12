@@ -48,3 +48,19 @@ logic into `build/libmazefw.dylib` (`.so` on Linux); `mazesim/firmware.py`
 runs `make` itself the first time it is needed, so a changed C file is
 rebuilt automatically. `make DEFS=-DSM_APPROACH_CM=55u` builds with another
 setting.
+
+## Patches
+
+`patches/*.patch` are fixes we found in the simulator and have not yet
+made in the course repository. The Makefile builds from `build/src`, a copy
+of `vendor/` with the patches applied in order, so `vendor/` stays an exact
+copy. Once a fix is in the course repository, run `update.sh` and delete its
+patch.
+
+- `0001-reversed-turn-blanks-other-side.patch` (2026-12-12): after backing
+  out of the goal to a node, facing the goal, a 90° turn blanked the side
+  turned towards (`SM_TURN_SIDE_BLANK_MM`), but the goal's corridor lies on
+  the other side. When the next corner turned the same way, the robot saw
+  no opening, got lost and drove back to the goal, taking the T for the
+  finish line. In 60 mazes per profile: safe finished 37 -> 57, demon
+  35 -> 52, super demon 32 -> 44.

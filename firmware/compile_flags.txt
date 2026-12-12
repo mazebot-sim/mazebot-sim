@@ -1,4 +1,4 @@
 -std=c99
--Ivendor/protocol
--Ivendor/styrmodul
--Ivendor/sensormodul
+-Ibuild/src/protocol
+-Ibuild/src/styrmodul
+-Ibuild/src/sensormodul

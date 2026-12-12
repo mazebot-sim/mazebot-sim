@@ -74,6 +74,11 @@ class TestFirmware(unittest.TestCase):
         self.assertEqual((out.left_dir, out.right_dir), (fw.DIR_FORWARD, fw.DIR_FORWARD))
         self.assertGreater(min(out.left_pwm, out.right_pwm), 50)
 
+    def test_route_starts_empty(self):
+        f = fw.Firmware()
+        f.start()
+        self.assertEqual(f.route(), "")
+
     def test_robots_are_independent(self):
         a, b = fw.Firmware(), fw.Firmware()
         calibrate(a)
