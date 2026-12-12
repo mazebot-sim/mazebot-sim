@@ -36,6 +36,14 @@ class RobotParams:
     # by running backwards (PWM 150 at nodes, 255 at the finish line).
     reverse_speed_gain: float = 1.0   # measured 2026-12-12: backing 3 m took the same time
                                       # as forward at PWM 90 and 255; 110 and 150 not measured
+    # Pull to the right at equal PWM, forward and backing alike (the weaker
+    # right side): a constant curve of pull_curve + pull_curve_per_speed * |v|
+    # rad/m. Over 3 m the centre ended 22.5 cm right at PWM 90 and 37.9 cm at
+    # 255, the mean of 2 forward and 2 backing runs each (2026-12-12); forward
+    # and backing differ by less than the spread between runs (16.5-26 cm at 90).
+    pull_curve: float = 0.0331         # derived 2026-12-12: rad/m, the line's value at standstill
+    pull_curve_per_speed: float = 0.0569   # derived 2026-12-12: rad/m per m/s; 2.87 deg/m at
+                                           # 0.298 m/s (PWM 90), 4.85 deg/m at 0.905 (255)
 
     # --- Rotating on the spot ---
     track_width_eff: float = 0.30     # guess: turning while driving (both sides the same

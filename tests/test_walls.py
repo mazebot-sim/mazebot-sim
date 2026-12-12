@@ -1,6 +1,7 @@
 import math
 import random
 import unittest
+from dataclasses import replace
 
 from mazesim import maze as mz
 from mazesim import robot
@@ -17,11 +18,11 @@ def corridor(width=0.40):
                    entrance=(0, 0), entrance_dir=mz.S, goal=(0, 2), cell=width)
 
 
-def run(maze, state, cmd, seconds):
+def run(maze, state, cmd, seconds, p=G05):
     walls, contacts = WallIndex(maze), Contacts()
     for i in range(round(seconds / DT)):
-        state = robot.step(state, *cmd, dt=DT)
-        state, touched = push_out(state, walls)
+        state = robot.step(state, *cmd, dt=DT, p=p)
+        state, touched = push_out(state, walls, p)
         contacts.update(i * DT, state, touched)
         if contacts.stuck:
             break
@@ -56,9 +57,11 @@ class TestWalls(unittest.TestCase):
         self.assertFalse(overlaps(s, m.wall_segments()))
 
     def test_driving_into_the_end_wall_stops_there_and_gets_stuck(self):
-        m = corridor()
+        # Without the pull: pressed on, it turns ~0.85 deg/s and slides along
+        # the wall, so it is not stuck by STUCK_TURN (2 deg in 5 s).
+        m, p = corridor(), replace(G05, pull_curve=0.0, pull_curve_per_speed=0.0)
         s, contacts = run(m, RobotState(x=0.20, y=0.50, theta=math.pi / 2),
-                          (90, FORWARD, 90, FORWARD), 10.0)
+                          (90, FORWARD, 90, FORWARD), 10.0, p)
         self.assertAlmostEqual(s.y + G05.front_reach, 1.20, places=3)   # fork tip at the wall
         self.assertEqual(contacts.touches, 1)                  # pressed on: still one touch
         self.assertTrue(contacts.stuck)
