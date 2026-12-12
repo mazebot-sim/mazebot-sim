@@ -3,7 +3,15 @@ ver 1.0, 2026-11-30, reviewed, not yet signed as approved):
 
 - corridors one cell wide, 40 +- 2 cm: each maze draws its width [2.9];
   only 90 degree turns, no rooms [2.10]
-- no loops [2.8]: the open passages form a spanning tree of the cells
+- no loops [2.8]: the open passages form a tree
+- no U over one cell: two turns the same way in neighbouring cells, which
+  the firmware rules out (it blanks the side it turned towards for 50 cm,
+  SM_TURN_SIDE_BLANK_MM: "no two corridors share a wall on this track").
+  In a 2x2 block of cells at most two of its four passages are open, so
+  some cells stay unused, solid, as on the real track
+- the entrance leads straight in: its cell opens only ahead, as the
+  firmware assumes (in_maze; a turn there would sweep the tape sensor over
+  the start line)
 - at most one four-way crossing [2.11]
 - dead ends allowed [2.12]; the goal sits at the end of one [3.3]
 - one entrance, which is also the exit [2.7], with the start/finish line
@@ -16,6 +24,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass, field
+from itertools import pairwise
 
 CELL = 0.40                # metres, nominal corridor width [2.9]
 WIDTH_MIN, WIDTH_MAX = 0.38, 0.42   # each maze draws its width in this range [2.9]
@@ -123,10 +132,28 @@ class Maze:
         return [line, bar, stem]
 
 
+def from_paths(paths, entrance_dir: str = S, cell: float = CELL) -> Maze:
+    """A hand-built maze: each path a list of neighbouring cells, the passages
+    between them open. The first path's first cell is the entrance; the goal
+    is the last cell of the last path. Cells on no path stay closed."""
+    cells = [c for path in paths for c in path]
+    cols, rows = max(c for c, _ in cells) + 1, max(r for _, r in cells) + 1
+    maze = Maze(cols, rows, open={(c, r): set() for c in range(cols) for r in range(rows)},
+                entrance=paths[0][0], entrance_dir=entrance_dir, goal=paths[-1][-1], cell=cell)
+    for path in paths:
+        for a, b in pairwise(path):
+            d = next(d for d, (dc, dr) in STEP.items() if (a[0] + dc, a[1] + dr) == b)
+            maze.open[a].add(d)
+            maze.open[b].add(OPPOSITE[d])
+    maze.open[maze.entrance].add(entrance_dir)
+    return maze
+
+
 def generate(cols: int, rows: int, seed: int | None = None, width: float | None = None) -> Maze:
-    """A random maze over all cells: randomised depth-first search from the
-    entrance, refusing a fourth passage into a cell once one four-way crossing
-    exists. The goal is the dead end farthest from the entrance. The corridor
+    """A random maze: randomised depth-first search from the entrance,
+    refusing a passage that would make a U over one cell (`makes_u`) and a
+    fourth passage into a cell once one four-way crossing exists. Cells the
+    search cannot reach stay unused. The goal is the dead end farthest from the entrance. The corridor
     width is drawn last, so a seed gives the same layout as before widths
     were random; `width` fixes it instead."""
     rng = random.Random(seed)
@@ -135,9 +162,13 @@ def generate(cols: int, rows: int, seed: int | None = None, width: float | None 
     maze.entrance_dir = S
     maze.open[maze.entrance].add(S)
 
+    # The entrance cell opens only straight ahead (N), to the next cell.
+    ahead = (maze.entrance[0], 1)
+    maze.open[maze.entrance].add(N)
+    maze.open[ahead].add(S)
     four_way = 0
-    visited = {maze.entrance}
-    stack = [maze.entrance]
+    visited = {maze.entrance, ahead}
+    stack = [ahead]
     while stack:
         cell = stack[-1]
         options = [(d, n) for d, n in maze.neighbours(cell) if n not in visited]
@@ -146,6 +177,8 @@ def generate(cols: int, rows: int, seed: int | None = None, width: float | None 
         for d, n in options:
             if len(maze.open[cell]) == 3 and four_way >= 1:
                 break   # this cell would become a second four-way crossing
+            if makes_u(maze, cell, d):
+                continue
             if len(maze.open[cell]) == 3:
                 four_way += 1
             maze.open[cell].add(d)
@@ -157,23 +190,31 @@ def generate(cols: int, rows: int, seed: int | None = None, width: float | None 
         if not moved:
             stack.pop()
 
-    # Cells the search could not reach (walled in by the four-way limit) are
-    # joined to any visited neighbour with room, so the maze covers every cell.
-    for cell in list(maze.open):
-        if cell in visited:
-            continue
-        for d, n in maze.neighbours(cell):
-            if n in visited and len(maze.open[n]) < 3:
-                maze.open[cell].add(d)
-                maze.open[n].add(OPPOSITE[d])
-                visited.add(cell)
-                break
-
     dist = distances(maze, maze.entrance)
     dead_ends = [c for c in dist if maze.degree(c) == 1 and c != maze.entrance]
     maze.goal = max(dead_ends, key=lambda c: dist[c]) if dead_ends else maze.entrance
     maze.cell = width if width is not None else rng.uniform(WIDTH_MIN, WIDTH_MAX)
     return maze
+
+
+def _blocks(maze: Maze, cell, d):
+    """Lower-left cells of the 2x2 blocks that hold the passage from cell to d."""
+    (c, r), (dc, dr) = cell, STEP[d]
+    c0, r0 = min(c, c + dc), min(r, r + dr)
+    corners = [(c0, r0 - 1), (c0, r0)] if dc else [(c0 - 1, r0), (c0, r0)]
+    return [(bc, br) for bc, br in corners if 0 <= bc < maze.cols - 1 and 0 <= br < maze.rows - 1]
+
+
+def _block_passages(maze: Maze, block) -> int:
+    bc, br = block
+    return ((E in maze.open[(bc, br)]) + (E in maze.open[(bc, br + 1)])
+            + (N in maze.open[(bc, br)]) + (N in maze.open[(bc + 1, br)]))
+
+
+def makes_u(maze: Maze, cell, d) -> bool:
+    """Opening the passage from cell towards d would give a 2x2 block three
+    passages: two turns the same way in neighbouring cells."""
+    return any(_block_passages(maze, b) >= 2 for b in _blocks(maze, cell, d))
 
 
 def distances(maze: Maze, start) -> dict:
@@ -182,7 +223,7 @@ def distances(maze: Maze, start) -> dict:
     queue = [start]
     while queue:
         cell = queue.pop(0)
-        for d in maze.open[cell]:
+        for d in sorted(maze.open[cell]):     # sets have no fixed order between runs
             if cell == maze.entrance and d == maze.entrance_dir:
                 continue
             n = (cell[0] + STEP[d][0], cell[1] + STEP[d][1])
@@ -195,16 +236,22 @@ def distances(maze: Maze, start) -> dict:
 def check_rules(maze: Maze) -> list:
     """Track-rule violations, empty if the maze is valid."""
     problems = []
-    cells = maze.cols * maze.rows
+    used = [c for c in maze.open if maze.degree(c) > 0 or c == maze.entrance]
     passages = sum(maze.degree(c) for c in maze.open) // 2
     reach = distances(maze, maze.entrance)
-    if len(reach) != cells:
-        problems.append(f"only {len(reach)} of {cells} cells reachable")
-    if passages != cells - 1:
-        problems.append(f"{passages} passages for {cells} cells: not a tree (a loop or a gap)")
+    if len(reach) != len(used):
+        problems.append(f"only {len(reach)} of {len(used)} used cells reachable")
+    if passages != len(used) - 1:
+        problems.append(f"{passages} passages for {len(used)} cells: not a tree (a loop)")
+    for bc in range(maze.cols - 1):
+        for br in range(maze.rows - 1):
+            if _block_passages(maze, (bc, br)) >= 3:
+                problems.append(f"a U over one cell in the block at {(bc, br)}")
     four_ways = sum(1 for c in maze.open if maze.degree(c) == 4)
     if four_ways > 1:
         problems.append(f"{four_ways} four-way crossings, at most 1 allowed")
+    if maze.open[maze.entrance] != {maze.entrance_dir, OPPOSITE[maze.entrance_dir]}:
+        problems.append("the entrance does not lead straight in")
     if maze.goal == maze.entrance or maze.degree(maze.goal) != 1:
         problems.append("the goal is not at the end of a dead end")
     for (c, r), dirs in maze.open.items():

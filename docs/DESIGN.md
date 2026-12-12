@@ -120,7 +120,9 @@ reviewed; the approval line is still empty). Section numbers in brackets.
 Track measures are constants in `mazesim/maze.py`.
 
 - Corridors 40 ± 2 cm [2.9]: each maze gets a random width in that range.
-  A tree [2.8], 90° turns only [2.10], at most one four-way crossing [2.11].
+  A tree [2.8], 90° turns only [2.10], at most one four-way crossing [2.11],
+  no U over one cell (the firmware rules it out), so some cells stay unused;
+  the entrance leads straight in.
 - The start and finish line is one tape line across the entrance, **about
   8 cm long and centred**, not the corridor's full width: it must be
   narrower than the robot's ~11 cm tape sensor [2.6, figure 1]. Sensormodul
@@ -158,15 +160,15 @@ the robot carry on after one, as on the track:
 
 ### The result of a run (`mazesim/sim.py`)
 
-`run(maze, seed, params, trace=False) → RunResult`:
+`run(maze, seed, profile, speed, params, trace=False) → RunResult` (exists):
 
-- **outcome:** `finished`, or why not: `stuck`, `lost` (the firmware
-  stopped: lost, turn limit), `dropped` (fork lowered while carrying), or
-  `timeout` (10 minutes)
+- **outcome:** `finished`, or why not: `short` (the firmware said done
+  short of the line), `missed` (lifted without the object), `stuck`,
+  `lost` (the firmware stopped: lost, turn limit), `dropped` (fork lowered
+  while carrying), or `timeout` (10 minutes)
 - **score**, as the competition counts it: timed return + 5 s × touches;
   only for `finished`
-- **touches** (search and return separately), timed return, search time,
-  closest distance to a wall
+- **touches** (search and return separately), timed return, search time
 - **trace**, only when asked for: position, heading, telemetry, motors and
   state every tick
 
@@ -233,9 +235,10 @@ mazesim/
   maze.py       maze generator (exists)
   geometry.py   rays and segments (exists)
   robot.py      motion model and outline (exists)
-  sensors.py    IR, gyro, tape: world to raw readings
-  firmware.py   ctypes wrapper of the firmware library
-  sim.py        the clock, run(), RunResult
+  sensors.py    IR and gyro in centimetres and degrees (exists)
+  raw.py        IR, gyro, tape as the hardware gives them to Sensormodul (exists)
+  firmware.py   ctypes wrapper of the firmware library (exists)
+  sim.py        the clock, run(), RunResult (exists)
   walls.py      wall contact, touches, stuck (exists)
   plot.py       a maze and a driven path as SVG (exists)
 firmware/

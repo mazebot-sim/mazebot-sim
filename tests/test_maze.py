@@ -16,13 +16,31 @@ class TestMaze(unittest.TestCase):
 
     def test_check_rules_catches_a_loop(self):
         m = mz.generate(4, 4, seed=1)
-        # Open one more closed inner side: makes a loop.
+        # Open one more closed side between two used cells: makes a loop.
+        reach = mz.distances(m, m.entrance)
         for (c, r), dirs in m.open.items():
-            if mz.E not in dirs and c < m.cols - 1:
+            if (c, r) in reach and (c + 1, r) in reach and mz.E not in dirs:
                 dirs.add(mz.E)
                 m.open[(c + 1, r)].add(mz.W)
                 break
         self.assertTrue(any("not a tree" in p for p in mz.check_rules(m)))
+
+    def test_no_u_over_one_cell(self):
+        """Two turns the same way in neighbouring cells: the firmware blanks
+        the side it turned towards for 50 cm and would miss the second."""
+        u = mz.from_paths([[(0, 0), (0, 1), (1, 1), (1, 0)]])
+        self.assertTrue(any("U over one cell" in p for p in mz.check_rules(u)))
+        s = mz.from_paths([[(0, 0), (0, 1), (1, 1), (1, 2)]])     # right, then left
+        self.assertEqual(mz.check_rules(s), [])
+
+    def test_entrance_leads_straight_in(self):
+        for seed in range(50):
+            m = mz.generate(5, 4, seed=seed)
+            self.assertEqual(m.open[m.entrance], {mz.N, mz.S})
+
+    def test_most_cells_used(self):
+        used = [sum(m.degree(c) > 0 for c in m.open) for m in (mz.generate(6, 4, seed=s) for s in range(100))]
+        self.assertGreater(sum(used) / len(used), 0.7 * 24)
 
     def test_walls_and_entrance(self):
         m = mz.generate(3, 3, seed=3)

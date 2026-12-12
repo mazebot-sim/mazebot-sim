@@ -31,6 +31,11 @@ class RobotParams:
                                       # lag of a 0.16 s first-order step; B2 not measured
     coast_tau: float = 0.10           # estimate 2026-12-12: between the firmware's 70 ms
                                       # (SM_OPENING_ROLLOUT_MS) and 0.16 s; B3 not measured
+    brake_decel_max: float = 4.0      # estimate 2026-12-12 (range 3-5): from SM_LINE_TO_REAR_MM 0
+                                      # "a little less than half the robot was over the line"
+                                      # (course repository, 2026-11-26): ~8.5 cm from the tape
+                                      # sensor on the line to the stop at PWM 170, 45 ms lag and
+                                      # 3 ticks backwards at 255. Measure: stop past the line
     # Backing (both sides backward): the firmware backs out of the goal's dead
     # end at PWM 110 (safe) and 150 (demon, super demon), and brakes actively
     # by running backwards (PWM 150 at nodes, 255 at the finish line).
@@ -98,6 +103,28 @@ class RobotParams:
     tape_sensor_width: float = 0.112  # measured 2026-12-12
     tape_sensor_ahead: float = 0.15   # measured 2026-12-12: 4 cm ahead of the body, 24 cm
                                       # ahead of the rear edge
+
+    # --- Raw readings, for the firmware in the loop (mazesim/raw.py) ---
+    # IR: the ADC value comes from Sensormodul's own calibration tables
+    # (linearise.c), read backwards. Outside the tables:
+    ir_short_peak: tuple = (0.03, 640)   # guess: GP2Y0A41SK0F's output peaks near 3 cm
+                                         # (data sheet figure); closer, it falls again
+    ir_long_peak: tuple = (0.15, 560)    # guess: GP2Y0A02YK0F peaks near 15 cm (data sheet)
+    ir_fold_zero: float = 0.5            # guess: at 0 cm the output is this share of the peak
+    ir_floor_adc: int = 40               # guess: ~0.2 V with nothing in range
+    ir_lost_angle_deg: float = 45.0      # estimate (S1b): a wall more askew than this
+                                         # returns too little light, read as nothing
+    # Gyro: raw Z rate in steps of 15.625 mdeg/s (Sensormodul angle.h: 320 raw
+    # per tenth of a degree and 20 ms tick). The bias Sensormodul measures in
+    # its first 2 s is off by the measured drift once the run starts.
+    gyro_lsb_dps: float = 0.015625
+    gyro_bias_lsb: float = 20.0          # guess: the zero-rate offset is drawn in +-this
+    gyro_rate_noise_lsb: float = 2.0     # guess: noise per raw reading
+    # Tape: raw readings high over black tape, low over the white floor;
+    # Sensormodul's threshold is 450 (tape.h).
+    tape_high: int = 800                 # guess
+    tape_low: int = 100                  # guess
+    tape_noise: int = 30                 # guess
 
     # --- Firmware timing ---
     tick: float = 0.025               # Styrmodul's 40 Hz step
