@@ -33,6 +33,8 @@ PHASE_IDLE, PHASE_SEARCH, PHASE_GOAL, PHASE_RETURN, PHASE_DONE, PHASE_STOPPED, \
     PHASE_MANUAL, PHASE_EMERGENCY = range(8)
 SENS_PERIOD, PI_PERIOD, CTRL_PERIOD = 0.020, 0.020, 0.025  # seconds
 GRIPPER_LOWERED_US, GRIPPER_RAISED_US = 1000, 2000      # gripper.h
+ROUTE_MAX = 64                                           # route.h
+ROUTE_MOVES = "SRBL"                                     # route_move_t: straight, right, back, left
 
 _lib = None
 
@@ -53,6 +55,8 @@ def _load():
         lib.ctrl_step.argtypes = [p, i32p]
         lib.sim_linearise.restype = ctypes.c_int32
         lib.sim_linearise.argtypes = [ctypes.c_int32, ctypes.c_int32]
+        lib.sim_route.restype = ctypes.c_int32
+        lib.sim_route.argtypes = [p, ctypes.POINTER(ctypes.c_uint8)]
         _lib = lib
     return _lib
 
@@ -136,3 +140,10 @@ class Firmware:
         self._lib.ctrl_step(self._h, self._out)
         o = self._out
         return Outputs(o[0], o[1], o[2], o[3], o[4], o[5], bool(o[6]), o[7])
+
+    def route(self) -> str:
+        """Styrmodul's route from the entrance, oldest move first, as
+        S(traight), R(ight), B(ack), L(eft)."""
+        out = (ctypes.c_uint8 * ROUTE_MAX)()
+        n = self._lib.sim_route(self._h, out)
+        return "".join(ROUTE_MOVES[m] for m in out[:n])

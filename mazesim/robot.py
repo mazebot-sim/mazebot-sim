@@ -13,9 +13,11 @@ robot slide sideways in a half turn. Backing
 line is measured forward only. Driving (not rotating on the spot), the robot
 pulls to its right on a curve that grows with speed (pull_curve,
 pull_curve_per_speed): the weaker right side, measured forward and backing.
-Slowing down, a side loses at most brake_decel_max of speed per second: the
-tracks' grip on the floor, not the motor, limits a hard stop (running the
-motors backwards at full PWM would otherwise stop the robot at ~1 g).
+Slowing down while driving, a side loses at most brake_decel_max of speed per
+second: the tracks' grip on the floor, not the motor, limits a hard stop
+(running the motors backwards at full PWM would otherwise stop the robot at
+~1 g). Not while rotating on the spot, whose stop is part of the measured
+spin times.
 """
 from __future__ import annotations
 
@@ -64,8 +66,9 @@ def step(state: RobotState, left_pwm: int, left_dir: int, right_pwm: int, right_
         tr *= p.reverse_speed_gain
     vl = _approach(state.v_left, tl, p.accel_tau if left_pwm else p.coast_tau, dt)
     vr = _approach(state.v_right, tr, p.accel_tau if right_pwm else p.coast_tau, dt)
-    vl = _brake_limit(state.v_left, vl, p.brake_decel_max, dt)
-    vr = _brake_limit(state.v_right, vr, p.brake_decel_max, dt)
+    if state.v_left * state.v_right >= 0:   # not while rotating on the spot: that stop is
+        vl = _brake_limit(state.v_left, vl, p.brake_decel_max, dt)    # part of the measured spin
+        vr = _brake_limit(state.v_right, vr, p.brake_decel_max, dt)
 
     if vl * vr < 0:          # rotating on the spot
         gl = vl * p.rotation_left_gain                # the skid asymmetry

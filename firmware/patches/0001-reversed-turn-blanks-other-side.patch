@@ -1,0 +1,38 @@
+--- a/styrmodul/state_machine.h
++++ b/styrmodul/state_machine.h
+@@ -451,6 +451,7 @@
+     uint8_t        finish_brake_ticks; /* hard braking ticks left after the line */
+     bool           wall_brake;       /* brake_ticks are for a wall ahead, not a node */
+     bool           reversed;         /* backed out: at the node facing the goal */
++    bool           blank_flip;       /* the turn under way is out of a reversed node */
+     bool           lost_back;        /* way back lost at a node: right-hand rule to the line */
+     bool           back_node_found;  /* backing out: the node's opening is confirmed */
+     uint16_t       back_ticks;       /* backing out: ticks since the lift, for SM_REVERSE_MAX_MM */
+--- a/styrmodul/state_machine.c
++++ b/styrmodul/state_machine.c
+@@ -29,6 +29,7 @@
+     sm->left_extra_done = false;
+     sm->wall_brake = false;
+     sm->reversed = false;
++    sm->blank_flip = false;
+     sm->lost_back = false;
+     sm->side_blank_um = 0;
+     sm->side_blank_left = false;
+@@ -288,7 +289,8 @@
+         clear_node(sm);
+         bool quarter = turned_ddeg == 900 || turned_ddeg == -900;
+         sm->side_blank_um = quarter ? (uint32_t)SM_TURN_SIDE_BLANK_MM * 1000u : 0u;
+-        sm->side_blank_left = turned_ddeg > 0;
++        sm->side_blank_left = (turned_ddeg > 0) != sm->blank_flip;  /* reversed: the goal's corridor lies on the other side */
++        sm->blank_flip = false;
+     }
+ }
+ 
+@@ -829,6 +831,7 @@
+         }
+         state_machine_set_state(sm, turn_to, gyro_angle);
+         align_turn_to_corridor(sm, gyro_angle);
++        sm->blank_flip = true;
+         return;
+     }
+     bool possible = (move == ROUTE_RIGHT && right) || (move == ROUTE_LEFT && left) ||

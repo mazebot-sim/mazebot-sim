@@ -119,7 +119,8 @@ def run(maze: mz.Maze, seed: int = 0, profile: int = fw.PROFILE_SAFE, speed: int
             out = firmware.step()
             motors = out.motors
             if trace:
-                rows.append((t, state.x, state.y, state.theta, firmware.telemetry(), out))
+                rows.append((t, state.x, state.y, state.theta, firmware.telemetry(), out,
+                             firmware.route()))
             if started:
                 if out.lifted and t_lift is None:
                     t_lift = t

@@ -26,8 +26,10 @@ is many runs.
                           └──► Pi link (50 Hz) ───┘
 ```
 
-The two C boxes are the robot's own code, unchanged. The simulator replaces
-what is around them: the hardware, the Pi's forwarding, and the world.
+The two C boxes are the robot's own code, unchanged except for the fixes in
+`firmware/patches/` that are not yet in the course repository. The
+simulator replaces what is around them: the hardware, the Pi's forwarding,
+and the world.
 
 ## The parts
 
@@ -244,6 +246,7 @@ mazesim/
 firmware/
   vendor/       copy of the robot's logic and protocol
   sim_api.c     the layer Python calls
+  patches/      fixes not yet in the course repository, applied when building
   Makefile, update.sh, README.md
 experiments/    drive_path.py (exists), validate.py, batch.py, tune.py, train.py, view.py
 data/           measurements (see data/README.md)
