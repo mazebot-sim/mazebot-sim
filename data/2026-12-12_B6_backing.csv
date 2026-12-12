@@ -1,0 +1,9 @@
+# B6: backing 3 m at the GUI's two speeds (not the firmware's 110 and 150)
+# battery: not noted (not modelled, docs/decisions.md 2026-12-12)   floor: lab   load: none
+# how: back by hand 3 m from a straight tape line; offset of the centre from the line at the end, + to the
+# robot's left. Time: "the same as forward" (2026-12-12_speed_3m.csv), not written down, so left empty
+pwm,run,distance_m,time_s,offset_cm
+90,1,3.0,,-25.0
+90,2,3.0,,-16.5
+255,1,3.0,,-38.5
+255,2,3.0,,-35.0

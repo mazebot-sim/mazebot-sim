@@ -1,0 +1,7 @@
+# Steady speed over 3 m, flying start, forward, one run per PWM
+# battery: not noted (not modelled, docs/decisions.md 2026-12-12)   floor: lab   load: none
+# how: 3 m along a straight tape line, manual driving. The robot drifted right (2026-12-12_B4_straight_pull.csv),
+# so the path is an arc 0.4 % (PWM 90) and 1.1 % (PWM 255) longer than 3 m. Backing took the same time
+pwm,run,distance_m,time_s
+90,1,3.0,10.35
+255,1,3.0,3.34

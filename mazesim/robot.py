@@ -3,9 +3,12 @@ direction per side, as Styrmodul's motor_output_t.
 
 Each side's speed follows its commanded speed with a first-order lag:
 accel_tau while driving, coast_tau when the PWM is 0 (the motors coast). The
-commanded speed comes from the measured speed line. Rotating on the spot, the
-left side can be made to get further than the right (rotation_left_gain), the
-skid asymmetry that made the robot slide sideways in a half turn. Backing
+commanded speed comes from the measured speed line. Rotating on the spot (one
+side forward, the other back), the wheels skid, so the turn rate has its own
+measured line in PWM (spin_rate_slope, spin_pwm_start) instead of following
+from the wheel speeds and track_width_eff; the left side can be made to get
+further than the right (rotation_left_gain), the skid asymmetry that made the
+robot slide sideways in a half turn. Backing
 (both sides backward) scales the speed by reverse_speed_gain, since the speed
 line is measured forward only.
 """
@@ -49,10 +52,14 @@ def step(state: RobotState, left_pwm: int, left_dir: int, right_pwm: int, right_
     vr = _approach(state.v_right, tr, p.accel_tau if right_pwm else p.coast_tau, dt)
 
     gl = vl
-    if vl * vr < 0:          # rotating on the spot: the skid asymmetry
-        gl = vl * p.rotation_left_gain
+    if vl * vr < 0:          # rotating on the spot
+        gl = vl * p.rotation_left_gain                # the skid asymmetry
+        u = (vr - gl) / 2                             # each side's speed about the centre
+        pwm = abs(u) / p.speed_slope + p.pwm_start    # the PWM that gives that speed
+        omega = math.copysign(max(0.0, p.spin_rate_slope * (pwm - p.spin_pwm_start)), u)
+    else:
+        omega = (vr - gl) / p.track_width_eff
     v = (gl + vr) / 2
-    omega = (vr - gl) / p.track_width_eff
 
     th = state.theta + omega * dt / 2      # midpoint heading
     return RobotState(
