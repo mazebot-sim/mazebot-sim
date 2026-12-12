@@ -77,6 +77,16 @@ uv run python -m experiments.view --maze 6 --profile demon
 uv run python -m experiments.view --maze 6 --start lift --save runs/maze6.gif --speed 3
 ```
 
+The comparison track (the team's largest maze, `mazesim/tracks.py`): save
+the firmware's runs before a training, the policy's after (training does it
+itself), and watch them side by side:
+
+```
+uv run python -m experiments.test_track
+uv run python -m experiments.view --track test --start lift \
+    --compare runs/test_track/firmware-safe.json.gz runs/test_track/ppo1-safe.json.gz
+```
+
 The Gymnasium environment for learned driving (`rl/env.py`, needs
 `uv sync --extra gym`, or `--extra rl` with Stable-Baselines3 for training):
 one episode is one attempt, and the policy drives the corridors. Train a

@@ -146,6 +146,10 @@ score is set against the firmware's own on the same mazes.
 - [x] Training shows its progress on one line (share finished, score,
       time left), records how it was run (`config.json`) and can go on
       from its last checkpoint (`--resume`)
+- [x] Comparison track: the team's largest buildable maze (7 x 9,
+      `mazesim/tracks.py`), its runs saved (`experiments/test_track.py`) and
+      watched side by side (`experiments/view.py --compare`); training runs
+      it before and at every checkpoint (`runs/<name>/test_track.csv`)
 - [ ] Train a policy that beats the reference on held-out mazes, also as
       the C network
 - [ ] On the robot (the team's call): the policy in Styrmodul, switched on

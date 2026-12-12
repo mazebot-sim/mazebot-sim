@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 import tempfile
@@ -18,12 +19,18 @@ def in_dir(path, fn):
         os.chdir(cwd)
 
 
+def track_steps(out):
+    """The steps of the comparison track's rows in safe (test_track.csv)."""
+    with open(os.path.join(out, "test_track.csv")) as f:
+        return [r["steps"] for r in csv.DictReader(f) if r["profile"] == "safe"]
+
+
 @unittest.skipIf(stable_baselines3 is None, "needs the rl extra")
 class TestTrain(unittest.TestCase):
     def test_train_resume_and_score(self):
         from stable_baselines3 import PPO
 
-        from experiments import batch
+        from experiments import batch, runfile
         from rl import train
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, "runs", "t")
@@ -37,6 +44,12 @@ class TestTrain(unittest.TestCase):
             self.assertEqual(len(config["sessions"]), 1)
             self.assertIn("commit", config["sessions"][0])
             self.assertIn("finished at 1024", config["sessions"][0]["stopped"])
+            self.assertEqual(track_steps(out), ["0", "512", "1024", "final"])  # before, checkpoints, end
+            for profile in ("safe", "demon"):
+                saved = os.path.join(tmp, "runs", "test_track", f"t-{profile}.json.gz")
+                result, where, label = runfile.load(saved)
+                self.assertEqual((where, label), ({"track": "test"}, "t"))
+                self.assertTrue(result.trace)
 
             # A second session goes on from where the first ended, with more environments.
             with self.assertRaises(SystemExit):                  # already there
@@ -48,6 +61,11 @@ class TestTrain(unittest.TestCase):
             self.assertEqual([s["from_steps"] for s in config["sessions"]], [0, 1024])
             self.assertTrue(os.path.exists(os.path.join(out, "progress.csv")))
             self.assertTrue(os.path.exists(os.path.join(out, "progress_2.csv")))
+            steps = track_steps(out)
+            self.assertEqual(steps[-1], "final")
+            later = [int(v) for v in steps[4:-1]]                     # the resumed session goes on
+            self.assertEqual(later, sorted(later))
+            self.assertEqual((later[0], later[-1]), (1024, 3072))
             with self.assertRaises(SystemExit):                  # a new run never overwrites one
                 in_dir(tmp, lambda: train.main(["--steps", "1024", "--envs", "1", "--name", "t"]))
 
