@@ -747,6 +747,7 @@ gym = [
 rl = [
     { name = "gymnasium" },
     { name = "stable-baselines3" },
+    { name = "tqdm" },
 ]
 tune = [
     { name = "optuna" },
@@ -768,6 +769,7 @@ requires-dist = [
     { name = "matplotlib", marker = "extra == 'viz'", specifier = ">=3.9" },
     { name = "optuna", marker = "extra == 'tune'" },
     { name = "stable-baselines3", marker = "extra == 'rl'" },
+    { name = "tqdm", marker = "extra == 'rl'", specifier = ">=4.70.1" },
 ]
 provides-extras = ["viz", "tune", "gym", "rl"]
 

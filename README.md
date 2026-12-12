@@ -85,6 +85,7 @@ watch it:
 
 ```
 uv run python -m rl.train --steps 2000000 --name ppo
+uv run python -m rl.train --resume runs/ppo         # after Ctrl-C or a sleeping laptop
 uv run python -m experiments.batch --policy runs/ppo/model.zip --profiles safe,demon
 uv run python -m experiments.view --maze 6 --policy runs/ppo/model.zip
 ```

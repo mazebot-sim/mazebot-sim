@@ -143,6 +143,9 @@ score is set against the firmware's own on the same mazes.
       (`firmware/policy/`), its observation computed there for training
       too, export of a trained model (`rl/export.py`), and the simulator
       running the C network (`experiments/batch.py --policy ... --c`)
+- [x] Training shows its progress on one line (share finished, score,
+      time left), records how it was run (`config.json`) and can go on
+      from its last checkpoint (`--resume`)
 - [ ] Train a policy that beats the reference on held-out mazes, also as
       the C network
 - [ ] On the robot (the team's call): the policy in Styrmodul, switched on

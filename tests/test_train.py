@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -8,25 +9,67 @@ except ImportError:
     stable_baselines3 = None
 
 
+def in_dir(path, fn):
+    cwd = os.getcwd()
+    try:
+        os.chdir(path)
+        return fn()
+    finally:
+        os.chdir(cwd)
+
+
 @unittest.skipIf(stable_baselines3 is None, "needs the rl extra")
 class TestTrain(unittest.TestCase):
-    def test_a_short_training_saves_a_model_the_batch_runs(self):
+    def test_train_resume_and_score(self):
+        from stable_baselines3 import PPO
+
         from experiments import batch
         from rl import train
         with tempfile.TemporaryDirectory() as tmp:
-            cwd = os.getcwd()
-            try:
-                os.chdir(tmp)
-                train.main(["--steps", "1024", "--envs", "1", "--name", "t", "--save-every", "512"])
-            finally:
-                os.chdir(cwd)
             out = os.path.join(tmp, "runs", "t")
-            self.assertTrue(os.path.exists(os.path.join(out, "model.zip")))
-            self.assertTrue(os.listdir(os.path.join(out, "checkpoints")))
+            in_dir(tmp, lambda: train.main(["--steps", "1024", "--envs", "1", "--name", "t",
+                                            "--save-every", "512"]))
+            for name in ("model.zip", "vecnormalize.pkl", "policy_net.c", "progress.csv", "config.json"):
+                self.assertTrue(os.path.exists(os.path.join(out, name)), name)
+            with open(os.path.join(out, "config.json")) as f:
+                config = json.load(f)
+            self.assertEqual(config["settings"]["steps"], 1024)
+            self.assertEqual(len(config["sessions"]), 1)
+            self.assertIn("commit", config["sessions"][0])
+            self.assertIn("finished at 1024", config["sessions"][0]["stopped"])
+
+            # A second session goes on from where the first ended, with more environments.
+            with self.assertRaises(SystemExit):                  # already there
+                in_dir(tmp, lambda: train.main(["--resume", "runs/t"]))
+            in_dir(tmp, lambda: train.main(["--resume", "runs/t", "--steps", "3072", "--envs", "2"]))
+            self.assertEqual(PPO.load(os.path.join(out, "model.zip"), device="cpu").num_timesteps, 3072)
+            with open(os.path.join(out, "config.json")) as f:
+                config = json.load(f)
+            self.assertEqual([s["from_steps"] for s in config["sessions"]], [0, 1024])
+            self.assertTrue(os.path.exists(os.path.join(out, "progress.csv")))
+            self.assertTrue(os.path.exists(os.path.join(out, "progress_2.csv")))
+            with self.assertRaises(SystemExit):                  # a new run never overwrites one
+                in_dir(tmp, lambda: train.main(["--steps", "1024", "--envs", "1", "--name", "t"]))
+
             row = batch.run_one(batch.Job("demon", 2, policy=os.path.join(out, "model.zip")))
             s = batch.sim
             self.assertIn(row["outcome"], (s.FINISHED, s.SHORT, s.STUCK, s.LOST, s.MISSED,
                                            s.DROPPED, s.TIMEOUT))
+
+    def test_latest_picks_the_newest(self):
+        from rl import train
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(SystemExit):
+                train.latest(tmp)
+            ck = os.path.join(tmp, "checkpoints")
+            os.makedirs(ck)
+            for steps in (500, 2000, 1000):
+                open(os.path.join(ck, f"model_{steps}_steps.zip"), "w").close()
+            open(os.path.join(ck, "model_vecnormalize_2000_steps.pkl"), "w").close()
+            path, norm, steps = train.latest(tmp)
+            self.assertEqual(steps, 2000)
+            self.assertTrue(path.endswith("model_2000_steps.zip"))
+            self.assertTrue(norm.endswith("model_vecnormalize_2000_steps.pkl"))
 
 
 if __name__ == "__main__":
