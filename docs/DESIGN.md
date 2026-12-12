@@ -248,7 +248,7 @@ firmware/
   sim_api.c     the layer Python calls
   patches/      fixes not yet in the course repository, applied when building
   Makefile, update.sh, README.md
-experiments/    drive_path.py, batch.py (exist), view.py
+experiments/    drive_path.py, batch.py, view.py (exist)
 rl/             Gymnasium environment and training (milestone 4)
 data/           measurements (see data/README.md)
 runs/           output, ignored by git

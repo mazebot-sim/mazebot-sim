@@ -761,7 +761,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "gymnasium", marker = "extra == 'rl'" },
-    { name = "matplotlib", marker = "extra == 'viz'" },
+    { name = "matplotlib", marker = "extra == 'viz'", specifier = ">=3.9" },
     { name = "optuna", marker = "extra == 'tune'" },
     { name = "stable-baselines3", marker = "extra == 'rl'" },
 ]

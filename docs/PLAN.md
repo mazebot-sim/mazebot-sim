@@ -101,7 +101,7 @@ project's firmware is finished and copied into `firmware/vendor/`
 - [x] Firmware bugs the simulator finds go in `firmware/patches/` until
       fixed in the course repository: the way back after backing out of
       the goal (`firmware/README.md`)
-- [ ] `experiments/view.py`: replay a run with graphics, `--save` to GIF/MP4
+- [x] `experiments/view.py`: replay a run with graphics, `--save` to GIF/MP4
 - [x] CI: add the firmware build
 
 ### 3. Many runs

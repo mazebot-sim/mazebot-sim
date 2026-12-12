@@ -31,6 +31,9 @@ DIR_BACKWARD, DIR_FORWARD = 0, 1
 PROFILE_SAFE, PROFILE_DEMON, PROFILE_SUPER_DEMON = 0, 1, 2
 PHASE_IDLE, PHASE_SEARCH, PHASE_GOAL, PHASE_RETURN, PHASE_DONE, PHASE_STOPPED, \
     PHASE_MANUAL, PHASE_EMERGENCY = range(8)
+PHASE_NAMES = ("idle", "search", "goal", "return", "done", "stopped", "manual", "emergency")
+STATE_NAMES = ("stopped", "manual", "corridor", "turn left", "turn right", "rotate 180", "grip",
+               "at wall", "to opening", "to exit", "back off goal", "back to node", "emergency")
 SENS_PERIOD, PI_PERIOD, CTRL_PERIOD = 0.020, 0.020, 0.025  # seconds
 GRIPPER_LOWERED_US, GRIPPER_RAISED_US = 1000, 2000      # gripper.h
 ROUTE_MAX = 64                                           # route.h

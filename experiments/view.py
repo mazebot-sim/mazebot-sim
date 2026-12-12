@@ -1,0 +1,281 @@
+"""Replay one run with graphics: the maze, the robot, its IR rays, its path,
+the wall touches and what the firmware is doing.
+
+    uv run python -m experiments.view --maze 6
+    uv run python -m experiments.view --maze 6 --profile demon --start lift
+    uv run python -m experiments.view --maze 6 --save runs/maze6.gif --speed 3
+
+A run is fully decided by its maze seed and run profile, so nothing needs to
+be saved to watch one again: the viewer reruns it with the trace on. In the
+window, space pauses and the right arrow steps one frame while paused.
+
+Needs the viz extra (`uv sync --extra viz`); the simulator core does not.
+"""
+from __future__ import annotations
+
+import argparse
+import math
+import os
+
+from experiments.batch import COLS, PROFILES, ROWS
+from mazesim import firmware as fw
+from mazesim import maze as mz
+from mazesim import sim
+from mazesim.params import G05, RobotParams
+from mazesim.raw import RawSensors
+from mazesim.sensors import SHORT
+
+FPS = 20                     # frames per second shown or saved
+FLOOR = "#f3efe6"
+SOLID = "#d8d0bf"            # cells no corridor uses
+WALL = "#8b6a45"             # cardboard
+TRAIL = "#1565c0"            # searching
+RETURN = "#c62828"           # the timed way back
+TOUCH = "#f57c00"
+RAY = "#2e7d32"
+
+
+def robot_sprite(p: RobotParams = G05):
+    """The robot seen from above, as on the photo (docs/images/robot.png), in
+    its own frame (metres, x forward, y left, the centre at 0): a list of
+    (x0, y0, x1, y1, colour, rounded). Outer sizes and the sensors' places are
+    the measured ones; the rest is drawn to look like it."""
+    half, front, rear = p.width / 2, p.body_front, -p.rear_reach
+    wheel_w, wheel_l = 0.035, 0.075
+    parts = []
+    for x0 in (rear + 0.005, front - 0.005 - wheel_l):                   # four foam wheels
+        for side in (1, -1):
+            y0, y1 = sorted((side * half, side * (half - wheel_w)))
+            parts.append((x0, y0, x0 + wheel_l, y1, "#1c1c1c", True))
+    parts.append((rear, -half + wheel_w, front, half - wheel_w, "#101010", False))   # chassis
+    parts.append((rear + 0.02, -0.068, front - 0.025, 0.068, "#2a2a2a", True))      # upper decks
+    tape_x = p.tape_sensor_ahead
+    parts.append((tape_x - 0.012, -p.tape_sensor_width / 2, tape_x + 0.012,      # tape sensor board
+                  p.tape_sensor_width / 2, "#2e7d32", False))
+    prong = 0.012
+    for side in (1, -1):                                                         # red fork
+        y_out = side * p.fork_width / 2
+        y0, y1 = sorted((y_out, y_out - side * prong))
+        parts.append((front, y0, p.front_reach, y1, "#e53935", False))
+    parts.append((front - 0.03, -0.03, front + 0.008, 0.03, "#e53935", True))     # servo bracket
+    parts.append((front - 0.045, -0.02, front - 0.03, 0.02, "#fbc02d", False))   # yellow mount
+    fx = p.front_sensor_ahead
+    so = p.side_sensor_out
+    parts.append((fx - 0.03, -so, fx, so, "#8bc34a", True))                      # green sensor frame
+    parts.append((-0.012, -so - 0.004, 0.012, so + 0.004, "#8bc34a", True))
+    parts.append((-0.012, -0.012, fx - 0.03, 0.012, "#8bc34a", False))
+    a = p.front_sensors_apart / 2
+    for y in (a, -a):                                                            # IR sensors
+        parts.append((fx - 0.012, y - 0.02, fx + 0.002, y + 0.02, "#111111", True))
+    for side in (1, -1):
+        y0, y1 = sorted((side * (so + 0.002), side * (so - 0.012)))
+        parts.append((-0.02, y0, 0.02, y1, "#111111", True))
+    rx = -p.rear_sensor_behind
+    parts.append((rx, -0.02, rx + 0.012, 0.02, "#111111", True))
+    return parts
+
+
+def rays(sensors: RawSensors, state, p: RobotParams = G05):
+    """Each IR sensor's ray: ((x0, y0), (x1, y1), seen). Seen rays end at the
+    wall; the others (no wall within the sensor's range, or one too askew)
+    are drawn to the end of the range."""
+    out = []
+    c, s = math.cos(state.theta), math.sin(state.theta)
+    for sensor in sensors.ir:
+        x0 = state.x + sensor.x * c - sensor.y * s
+        y0 = state.y + sensor.x * s + sensor.y * c
+        d = sensors.distance(sensor, state)
+        limit = (p.ir_short_range if sensor.kind == SHORT else p.ir_long_range)[1]
+        seen = d is not None and d <= limit
+        reach = d if seen else limit
+        a = state.theta + sensor.angle
+        out.append(((x0, y0), (x0 + reach * math.cos(a), y0 + reach * math.sin(a)), seen))
+    return out
+
+
+def object_at(maze: mz.Maze, frame: sim.Frame, carried: bool, p: RobotParams = G05):
+    """Where the object is: on its table, or on the fork once lifted."""
+    if not carried:
+        return maze.object_position()
+    mid = (p.body_front + p.front_reach) / 2
+    st = frame.state
+    return st.x + mid * math.cos(st.theta), st.y + mid * math.sin(st.theta)
+
+
+def caption(frame: sim.Frame, result: sim.RunResult, t_lift: float | None) -> str:
+    def cm(v):
+        return "-" if v == fw.DIST_NONE else f"{v}"
+    tel, out = frame.telemetry, frame.out
+    t = frame.t - result.start_time
+    clock = f"   timed {frame.t - t_lift:5.1f} s" if t_lift is not None and frame.t >= t_lift else ""
+    phase = fw.PHASE_NAMES[out.phase] if out.phase < len(fw.PHASE_NAMES) else str(out.phase)
+    state = fw.STATE_NAMES[out.state] if out.state < len(fw.STATE_NAMES) else str(out.state)
+    sign = {fw.DIR_FORWARD: "", fw.DIR_BACKWARD: "-"}
+    return (f"{t:5.1f} s{clock}   {phase}: {state}\n"
+            f"PWM L {sign[out.left_dir]}{out.left_pwm}  R {sign[out.right_dir]}{out.right_pwm}   "
+            f"IR L {cm(tel.left)}  R {cm(tel.right)}  F {cm(tel.front)} cm\n"
+            f"touches {frame.touches}   route {frame.route or '-'}")
+
+
+def outcome_line(result: sim.RunResult) -> str:
+    if result.score is not None:
+        return (f"{result.outcome}: score {result.score:.2f} s "
+                f"(timed {result.timed:.2f} s + {result.touches} x 5 s)")
+    return f"{result.outcome} after {result.time:.1f} s, {result.touches} touches"
+
+
+def first_frame(result: sim.RunResult, start: str) -> int:
+    """Index of the frame to start at: 'lift', or seconds after Start."""
+    if start == "lift":
+        return next((i for i, f in enumerate(result.trace) if f.out.lifted), 0)
+    t = result.start_time + float(start)
+    return next((i for i, f in enumerate(result.trace) if f.t >= t), 0)
+
+
+class Viewer:
+    def __init__(self, maze: mz.Maze, result: sim.RunResult, title: str, start: int = 0,
+                 speed: float = 1.0, p: RobotParams = G05):
+        import matplotlib.pyplot as plt
+        from matplotlib.patches import FancyBboxPatch, Rectangle
+
+        self.maze, self.result, self.p = maze, result, p
+        self.sensors = RawSensors(maze, p)
+        self.frames = result.trace
+        self.stride = max(1, round(speed / (FPS * fw.CTRL_PERIOD)))
+        self.index = list(range(start, len(self.frames), self.stride))
+        if self.index and self.index[-1] != len(self.frames) - 1:
+            self.index.append(len(self.frames) - 1)      # always end on the last frame
+        self.t_lift = next((f.t for f in self.frames if f.out.lifted), None)
+        self.carried = result.outcome not in (sim.MISSED,)
+        self.paused, self.pos = False, 0
+
+        segs = maze.wall_segments()
+        xs = [x for s in segs for x, _ in s]
+        ys = [y for s in segs for _, y in s]
+        self.fig, self.ax = plt.subplots(figsize=(6.4, 7.2))
+        ax = self.ax
+        ax.set_aspect("equal")
+        ax.set_xlim(min(xs) - 0.05, max(xs) + 0.05)
+        ax.set_ylim(min(ys) - 0.05, max(ys) + 0.05)
+        ax.axis("off")
+        ax.set_title(title, fontsize=11)
+        self.fig.patch.set_facecolor("white")
+        w = maze.cell
+        ax.add_patch(Rectangle((0, 0), maze.cols * w, maze.rows * w, color=FLOOR, zorder=0))
+        (ec, _), stub = maze.entrance, mz.ENTRANCE_STUB                    # outside the entrance
+        ax.add_patch(Rectangle((ec * w, -stub), w, stub, color=FLOOR, zorder=0))
+        for (c, r), dirs in maze.open.items():
+            if not dirs:
+                ax.add_patch(Rectangle((c * w, r * w), w, w, color=SOLID, zorder=0.5))
+        for x0, y0, x1, y1 in maze.tape():
+            ax.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, color="black", zorder=1))
+        for (ax0, ay0), (bx, by) in segs:
+            ax.plot([ax0, bx], [ay0, by], color=WALL, linewidth=4, solid_capstyle="projecting",
+                    zorder=2)
+
+        half = mz.OBJECT_SIZE / 2
+        self.obj = Rectangle((0, 0), 2 * half, 2 * half, facecolor="white", edgecolor="#333",
+                             linewidth=1.2, zorder=6)
+        ax.add_patch(self.obj)
+        self.trail, = ax.plot([], [], color=TRAIL, linewidth=1.4, alpha=0.55, zorder=3)
+        self.back, = ax.plot([], [], color=RETURN, linewidth=1.4, alpha=0.6, zorder=3)
+        self.parts = []
+        for x0, y0, x1, y1, colour, rounded in robot_sprite(p):
+            style = "round,pad=0,rounding_size=0.006" if rounded else "square,pad=0"
+            part = FancyBboxPatch((x0, y0), x1 - x0, y1 - y0, boxstyle=style, facecolor=colour,
+                                  edgecolor="none", zorder=4 + len(self.parts) * 0.01)
+            ax.add_patch(part)
+            self.parts.append(part)
+        self.rays = [ax.plot([], [], color=RAY, linewidth=1, zorder=3)[0] for _ in self.sensors.ir]
+        self.hits = ax.scatter([], [], s=90, facecolors="none", edgecolors=TOUCH, linewidths=2,
+                               zorder=6)
+        self.text = self.fig.text(0.02, 0.02, "", family="monospace", fontsize=9, va="bottom")
+        self.fig.subplots_adjust(left=0.02, right=0.98, top=0.94, bottom=0.14)
+        self.fig.canvas.mpl_connect("key_press_event", self._key)
+
+    def draw(self, i: int):
+        """Draws frame i of the trace."""
+        frame = self.frames[i]
+        st = frame.state
+        upto = self.frames[: i + 1]
+        lift = self.t_lift if self.t_lift is not None else math.inf
+        search = [f.state for f in upto if f.t <= lift]
+        back = [f.state for f in upto if f.t >= lift]
+        self.trail.set_data([s.x for s in search], [s.y for s in search])
+        self.back.set_data([s.x for s in back], [s.y for s in back])
+        from matplotlib.transforms import Affine2D
+        pose = Affine2D().rotate(st.theta).translate(st.x, st.y) + self.ax.transData
+        for part in self.parts:
+            part.set_transform(pose)
+        for line, (a, b, seen) in zip(self.rays, rays(self.sensors, st, self.p), strict=True):
+            line.set_data([a[0], b[0]], [a[1], b[1]])
+            line.set_linestyle("-" if seen else ":")
+            line.set_alpha(0.9 if seen else 0.35)
+        carried = self.carried and self.t_lift is not None and frame.t >= self.t_lift
+        ox, oy = object_at(self.maze, frame, carried, self.p)
+        half = mz.OBJECT_SIZE / 2
+        self.obj.set_xy((ox - half, oy - half))
+        touched = [(x, y) for t, x, y in self.result.touch_points if t <= frame.t]
+        self.hits.set_offsets(touched if touched else [[math.nan, math.nan]])
+        text = caption(frame, self.result, self.t_lift)
+        if i == len(self.frames) - 1:
+            text += "\n" + outcome_line(self.result)
+        self.text.set_text(text)
+        return [self.trail, self.back, *self.parts, *self.rays, self.obj, self.hits, self.text]
+
+    def _frames(self):
+        while self.pos < len(self.index):
+            yield self.index[self.pos]
+            if not self.paused:
+                self.pos += 1
+
+    def _key(self, event):
+        if event.key == " ":
+            self.paused = not self.paused
+        elif event.key == "right" and self.paused:
+            self.pos = min(self.pos + 1, len(self.index) - 1)
+
+    def animation(self, repeat: bool = False):
+        from matplotlib.animation import FuncAnimation
+        frames = self._frames() if not repeat else self.index
+        return FuncAnimation(self.fig, self.draw, frames=frames, interval=1000 / FPS, blit=False,
+                             repeat=repeat, cache_frame_data=False,
+                             save_count=None if repeat else len(self.index))
+
+    def save(self, path: str):
+        from matplotlib.animation import FFMpegWriter, PillowWriter
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        writer = PillowWriter(fps=FPS) if path.endswith(".gif") else FFMpegWriter(fps=FPS)
+        self.animation(repeat=True).save(path, writer=writer)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--maze", type=int, default=1, help="maze seed (the run's seed is the same)")
+    ap.add_argument("--profile", choices=sorted(PROFILES), default="safe")
+    ap.add_argument("--cols", type=int, default=COLS)
+    ap.add_argument("--rows", type=int, default=ROWS)
+    ap.add_argument("--start", default="0", help="seconds after Start, or 'lift'")
+    ap.add_argument("--speed", type=float, default=1.0, help="playback speed, 1 = real time")
+    ap.add_argument("--save", help="write a .gif or .mp4 instead of opening a window")
+    args = ap.parse_args(argv)
+
+    import matplotlib
+    if args.save:
+        matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    maze = mz.generate(args.cols, args.rows, seed=args.maze)
+    result = sim.run(maze, seed=args.maze, profile=PROFILES[args.profile], trace=True)
+    title = f"maze {args.maze}, {args.profile}"
+    viewer = Viewer(maze, result, title, first_frame(result, args.start), args.speed)
+    if args.save:
+        viewer.save(args.save)
+        print(f"{outcome_line(result)}; written to {args.save}")
+    else:
+        anim = viewer.animation()  # noqa: F841  (kept alive while the window is open)
+        plt.show()
+
+
+if __name__ == "__main__":
+    main()

@@ -7,7 +7,7 @@ dependencies = []
 
 [project.optional-dependencies]
 # Later milestones; milestone 1 runs on the standard library alone.
-viz = ["matplotlib"]
+viz = ["matplotlib>=3.9"]
 tune = ["optuna"]
 rl = ["gymnasium", "stable-baselines3"]
 
