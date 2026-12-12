@@ -41,6 +41,7 @@ class TestTrain(unittest.TestCase):
             with open(os.path.join(out, "config.json")) as f:
                 config = json.load(f)
             self.assertEqual(config["settings"]["steps"], 1024)
+            self.assertTrue(config["settings"]["randomise"])
             self.assertEqual(config["settings"]["sizes"], "4x4-7x9")
             self.assertEqual(len(config["sessions"]), 1)
             self.assertIn("commit", config["sessions"][0])

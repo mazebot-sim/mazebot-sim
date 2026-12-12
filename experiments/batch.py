@@ -6,6 +6,7 @@ the share finished, the competition score and the wall touches.
     uv run python -m experiments.batch --mazes 20 --profiles demon
     uv run python -m experiments.batch --policy runs/ppo/model.zip --profiles safe,demon
     uv run python -m experiments.batch --sizes 4x4-7x9     # the mixed-size set
+    uv run python -m experiments.batch --randomise         # the robot's values drawn too
 
 With --policy a trained model (rl/) drives the corridors, on the same mazes
 and seeds, so its table sets straight against the firmware's own
@@ -16,7 +17,10 @@ network in C (rl/export.py, firmware/policy/policy.c).
 Maze seeds 1..N are the evaluation set: the reference score and every
 comparison use them. They are 4 x 4, or with --sizes each seed draws its
 own size in the range from the seed alone (size_for()), so the mixed-size
-set is the same for everyone too. Training (milestone 4) draws its mazes from
+set is the same for everyone too. With --randomise each seed also draws the
+robot's uncertain values (mazesim/params.py RANDOMISED) from the seed alone
+(robot_for()): how well a driver copes when the robot is not quite the
+model. Training (milestone 4) draws its mazes from
 TRAIN_SEED_START upwards, so a policy is always evaluated on mazes it has
 not seen.
 """
@@ -35,6 +39,7 @@ from multiprocessing import Pool
 from mazesim import firmware as fw
 from mazesim import maze as mz
 from mazesim import sim
+from mazesim.params import G05, RobotParams, randomised
 
 PROFILES = {"safe": fw.PROFILE_SAFE, "demon": fw.PROFILE_DEMON, "super": fw.PROFILE_SUPER_DEMON}
 REFERENCE_MAZES = 100                 # evaluation set: maze seeds 1..100
@@ -63,6 +68,12 @@ def draw_size(rng, sizes) -> tuple[int, int]:
     return rng.randint(c0, c1), rng.randint(r0, r1)
 
 
+def robot_for(maze_seed: int) -> RobotParams:
+    """An evaluation run's robot with its uncertain values drawn, from the
+    seed alone: the same for every driver."""
+    return randomised(random.Random(f"robot {maze_seed}"))
+
+
 def size_for(maze_seed: int, sizes) -> tuple[int, int]:
     """An evaluation maze's size, from its seed alone."""
     return draw_size(random.Random(f"size {maze_seed}"), sizes)
@@ -76,6 +87,7 @@ class Job:
     rows: int = ROWS
     policy: str | None = None         # a trained model (.zip) or 'constant:SPEED,STEER'; None: the PID
     c: bool = False                   # the policy as the integer network in C
+    randomise: bool = False           # the robot's uncertain values drawn from the seed
 
 
 _models = {}                          # per worker process: each model is loaded once
@@ -92,12 +104,13 @@ def run_one(job: Job) -> dict:
     """One attempt; the run's seed is the maze's, so a row can be replayed."""
     maze = mz.generate(job.cols, job.rows, seed=job.maze_seed)
     profile = PROFILES[job.profile]
+    p = robot_for(job.maze_seed) if job.randomise else G05
     if job.policy and job.c:
         from rl import export
-        r = sim.run(maze, seed=job.maze_seed, profile=profile, net=export.weights(job.policy))
+        r = sim.run(maze, seed=job.maze_seed, profile=profile, p=p, net=export.weights(job.policy))
     else:
         policy = _driver(job.policy, profile) if job.policy else None
-        r = sim.run(maze, seed=job.maze_seed, profile=profile, policy=policy)
+        r = sim.run(maze, seed=job.maze_seed, profile=profile, p=p, policy=policy)
     return {"profile": job.profile, "maze_seed": job.maze_seed, "cols": job.cols, "rows": job.rows,
             "outcome": r.outcome, "score": r.score, "timed": r.timed, "search_time": r.search_time,
             "time": r.time, "touches_search": r.touches_search, "touches_return": r.touches_return}
@@ -163,6 +176,8 @@ def main(argv=None):
     ap.add_argument("--rows", type=int, default=ROWS)
     ap.add_argument("--sizes", help=f"each maze its own size in a range, e.g. {MIXED_SIZES}; "
                     "in place of --cols and --rows")
+    ap.add_argument("--randomise", action="store_true",
+                    help="each seed also draws the robot's uncertain values (robot_for())")
     ap.add_argument("--workers", type=int, default=None)
     ap.add_argument("--name", default=None, help="output: runs/batch_<name>.csv")
     ap.add_argument("--policy", default=None,
@@ -176,7 +191,8 @@ def main(argv=None):
     if args.c and not args.policy:
         ap.error("--c needs --policy")
     sizes = parse_sizes(args.sizes) if args.sizes else None
-    jobs = [Job(p, s, *(size_for(s, sizes) if sizes else (args.cols, args.rows)), args.policy, args.c)
+    jobs = [Job(p, s, *(size_for(s, sizes) if sizes else (args.cols, args.rows)), args.policy, args.c,
+                args.randomise)
             for p in profiles for s in range(1, args.mazes + 1)]
     start = time.time()
     rows = run_batch(jobs, args.workers)

@@ -183,9 +183,9 @@ def save_test_track(model, name: str, profiles, table: str, out: str = test_trac
     track_rows(table, rows)
 
 
-def make_env(rank: int, profiles, sizes: str):
+def make_env(rank: int, profiles, sizes: str, randomise: bool):
     def build():
-        env = MazeEnv(profiles=profiles, sizes=sizes)
+        env = MazeEnv(profiles=profiles, sizes=sizes, randomise=randomise)
         env.reset(seed=rank)
         return env
     return build
@@ -227,6 +227,8 @@ def main(argv=None):
     ap.add_argument("--profiles", default="safe,demon", help="comma-separated: safe, demon")
     ap.add_argument("--sizes", default=MIXED_SIZES,
                     help="maze sizes drawn per attempt, smallest-largest cols x rows")
+    ap.add_argument("--randomise", action=argparse.BooleanOptionalAction, default=True,
+                    help="draw the robot's uncertain values anew every attempt (mazesim/params.py)")
     ap.add_argument("--name", default="ppo", help="output: runs/<name>/")
     ap.add_argument("--save-every", type=int, default=250_000, help="steps between checkpoints")
     ap.add_argument("--seed", type=int, default=0)
@@ -248,7 +250,7 @@ def main(argv=None):
             raise SystemExit(f"{out} exists: --resume {out}, or another --name")
         parse_sizes(args.sizes)                     # a bad range fails here, not in the workers
         settings = {"steps": args.steps or 2_000_000, "profiles": args.profiles.split(","),
-                    "sizes": args.sizes,
+                    "sizes": args.sizes, "randomise": args.randomise,
                     "save_every": args.save_every, "seed": args.seed, "gamma": GAMMA,
                     "n_steps": N_STEPS, "batch_size": BATCH_SIZE, "net_arch": NET_ARCH}
         config = {"settings": settings, "sessions": []}
@@ -268,9 +270,10 @@ def main(argv=None):
 
     profiles = tuple(settings["profiles"])
     sizes = settings.get("sizes", "4x4-4x4")      # runs from before sizes were drawn: 4 x 4
+    randomise = settings.get("randomise", False)  # runs from before: the values as measured
     seed = settings["seed"]
     # Each session its own environment seeds: a resumed run draws other mazes.
-    envs = SubprocVecEnv([make_env(seed * 1000 + done + i, profiles, sizes) for i in range(args.envs)])
+    envs = SubprocVecEnv([make_env(seed * 1000 + done + i, profiles, sizes, randomise) for i in range(args.envs)])
     envs = VecMonitor(envs)
     if args.resume:
         envs = VecNormalize.load(norm, envs) if norm else VecNormalize(envs, norm_obs=False, gamma=GAMMA)

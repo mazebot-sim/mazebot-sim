@@ -83,6 +83,37 @@ measurement. Each is marked as an estimate in `mazesim/params.py` or here.
 | Brake | `brake_decel_max` 4 m/s² (3–5): from PWM 170, ~8.5 cm from the tape sensor on the line to the stop | The team's note at `SM_LINE_TO_REAR_MM` 0 (course repository, 2026-11-26): a little less than half the robot over the line. Measure: where the rear edge stops past the line, safe and demon, 2–3 runs each |
 | A3 | Sensor angles: front 0°, sides ±90°, rear 180°; the 11 tape detectors evenly spaced over 11.2 cm, ~1 cm apart | How they are mounted |
 
+## Randomised while training (2026-12-12)
+
+Training draws these anew for every attempt, evenly in the range, so a
+policy cannot fit the values above that are only estimated or guessed
+(`mazesim/params.py RANDOMISED`). The evaluation sets are scored both with
+the values as they are and with each seed drawing its own
+(`experiments/batch.py --randomise`, `docs/reference.md`). Every range is a
+guess around the value above.
+
+| Value | Range | Why this wide |
+|---|---|---|
+| `speed_slope` | × 0.92–1.08 | measured within 3 %; the battery's charge moves it (not modelled) |
+| `accel_tau` | 0.10–0.25 s | B2 estimated, not measured |
+| `coast_tau` | 0.06–0.16 s | B3 estimated, not measured |
+| `brake_decel_max` | 3–5 m/s² | the estimate's own range |
+| `reverse_speed_gain` | 0.9–1.1 | measured at PWM 90 and 255 only |
+| `pull_curve`, `pull_curve_per_speed` | × 0.6–1.4, one factor | single runs spread 16.5–26 cm at PWM 90 |
+| `spin_rate_slope` | × 0.85–1.15 | the floor's grip |
+| `track_width_eff` | 0.25–0.40 m | a guess (D1) |
+| `ir_noise_v` | 0.005–0.04 V | a guess (S1) |
+| `ir_lost_angle_deg` | 35–55° | the S1b estimate |
+| `ir_floor_adc` | 20–80 | a guess |
+| `gyro_drift_dps` | −4 to 0 °/min | one measurement of −2 |
+| `gyro_scale` | 0.99–1.01 | derived: the firmware's turns are timed by the gyro alone and fail in the simulator beyond ~1 % (at 1.02 safe finishes 76 % and demon 75 % of the reference set, at 1.03 61 % and 65 %), yet they work on the robot; C3's one reading by eye, 184.6° for 180°, says 3 % |
+| `gyro_rate_noise_lsb` | 1–4 | a guess |
+| `tape_high`, `tape_low`, `tape_noise` | 600–900, 50–250, 15–60 | guesses; the threshold is 450 |
+
+Not drawn: the measured geometry, the IR sensors' peaks (they only matter
+closer than 4 cm), and `sensor_lag` and `gyro_noise_deg`, which only the
+sensor model without the firmware uses.
+
 ## Dropped (2026-12-12)
 
 | # | Why |

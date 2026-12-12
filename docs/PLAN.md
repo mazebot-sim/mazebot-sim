@@ -138,8 +138,10 @@ score is set against the firmware's own on the same mazes.
 - [x] Mixed maze sizes: training draws 4x4 to 7x9 per attempt, and a
       mixed-size evaluation set with the firmware's reference
       (`experiments/batch.py --sizes`, `docs/reference.md`)
-- [ ] Randomise the guessed parameters while training (sensor noise and
-      lag, acceleration, pull, corridor width)
+- [x] (JG) Randomise the guessed parameters while training: 17 values drawn
+      per attempt (`mazesim/params.py RANDOMISED`, ranges in
+      `data/README.md`), and the evaluation sets scored with them drawn per
+      seed too (`experiments/batch.py --randomise`, `docs/reference.md`)
 - [x] Training script (`rl/train.py`, PPO on all cores) and evaluation on
       the reference mazes (`experiments/batch.py --policy`)
 - [x] The policy as Styrmodul would run it: integers in C

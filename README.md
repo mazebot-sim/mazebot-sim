@@ -105,6 +105,11 @@ The policy is built to run on the robot's Styrmodul, in integers in C
 (`firmware/policy/`). Training writes it as `runs/ppo/policy_net.c`, and
 `--c` scores that C network instead of the Python model.
 
+Training draws the robot's uncertain values (speed, acceleration, sensor
+noise, gyro and more) anew for every attempt, so the policy cannot fit our
+guesses; `--randomise` scores a policy, or the firmware, with them drawn
+too (ranges in [`data/README.md`](data/README.md)).
+
 
 CI on GitHub runs the same checks, plus a coverage report, on every push to
 `main` and every pull request.
