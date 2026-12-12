@@ -124,11 +124,26 @@ class Outcomes(BaseCallback):
             self.bar = None
 
 
+TRACK_COLUMNS = ["steps", "profile", *test_track.FIELDS]
+
+
+def track_rows(path: str, rows) -> None:
+    """Appends rows to test_track.csv, with its header if it is new."""
+    new = not os.path.exists(path)
+    with open(path, "a", newline="") as f:
+        w = csv.DictWriter(f, TRACK_COLUMNS)
+        if new:
+            w.writeheader()
+        w.writerows(rows)
+
+
 class TestTrack(BaseCallback):
     """The comparison track, driven by the policy as it is, at the start of
-    a session and every `every` calls: one row per run profile in
-    test_track.csv (appended to, so a resumed run continues it). A
-    second or two per row; any checkpoint can be watched again later with
+    a session and with every checkpoint: one row per run profile in
+    test_track.csv (appended to, so a resumed run continues it). A row's
+    policy is the checkpoint of the same steps; the final model, one update
+    later, gets the rows marked "final" (save_test_track()). A second or two
+    per row; any checkpoint can be watched again later with
     experiments.view --track test --policy <checkpoint>."""
 
     def __init__(self, path: str, profiles, every: int, verbose: int = 0):
@@ -136,17 +151,11 @@ class TestTrack(BaseCallback):
         self.path, self.profiles, self.every = path, profiles, every
 
     def _run(self):
-        new = not os.path.exists(self.path)
-        with open(self.path, "a", newline="") as f:
-            w = csv.DictWriter(f, ["steps", "profile", *test_track.FIELDS])
-            if new:
-                w.writeheader()
-            for profile in self.profiles:
-                policy = Driver(self.model, test_track.PROFILES[profile])
-                r = test_track.run(profile, policy, trace=False)
-                w.writerow({"steps": self.num_timesteps, "profile": profile, **test_track.row(r)})
-                if self.verbose:
-                    print(test_track.line(f"{self.num_timesteps}", profile, r))
+        rows = []
+        for profile in self.profiles:
+            r = test_track.run(profile, Driver(self.model, test_track.PROFILES[profile]), trace=False)
+            rows.append({"steps": self.num_timesteps, "profile": profile, **test_track.row(r)})
+        track_rows(self.path, rows)
 
     def _on_training_start(self) -> None:
         self._run()
@@ -157,14 +166,18 @@ class TestTrack(BaseCallback):
         return True
 
 
-def save_test_track(model, name: str, profiles, out: str = test_track.OUT) -> None:
-    """The trained policy's runs on the comparison track, saved beside the
-    firmware's (experiments/test_track.py) to watch with --compare."""
+def save_test_track(model, name: str, profiles, table: str, out: str = test_track.OUT) -> None:
+    """The final policy's runs on the comparison track: saved beside the
+    firmware's (experiments/test_track.py) to watch with --compare, and the
+    "final" rows of test_track.csv."""
+    rows = []
     for profile in profiles:
         r = test_track.run(profile, Driver(model, test_track.PROFILES[profile]))
         path = os.path.join(out, f"{name}-{profile}.json.gz")
         runfile.save(path, r, {"track": test_track.TRACK}, name)
+        rows.append({"steps": "final", "profile": profile, **test_track.row(r)})
         print(f"{test_track.line(name, profile, r)}  -> {path}")
+    track_rows(table, rows)
 
 
 def make_env(rank: int, profiles):
@@ -283,7 +296,8 @@ def main(argv=None):
     envs.close()
     session["stopped"] = f"finished at {model.num_timesteps} steps"
     save_config()
-    save_test_track(model, os.path.basename(os.path.normpath(out)), profiles)
+    save_test_track(model, os.path.basename(os.path.normpath(out)), profiles,
+                    os.path.join(out, "test_track.csv"))
     from rl import export
     export.write(model, os.path.join(out, "policy_net.c"))
     print(f"written to {out}/model.zip and {out}/policy_net.c")

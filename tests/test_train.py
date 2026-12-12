@@ -44,7 +44,7 @@ class TestTrain(unittest.TestCase):
             self.assertEqual(len(config["sessions"]), 1)
             self.assertIn("commit", config["sessions"][0])
             self.assertIn("finished at 1024", config["sessions"][0]["stopped"])
-            self.assertEqual(track_steps(out), ["0", "512", "1024"])   # before, then each checkpoint
+            self.assertEqual(track_steps(out), ["0", "512", "1024", "final"])  # before, checkpoints, end
             for profile in ("safe", "demon"):
                 saved = os.path.join(tmp, "runs", "test_track", f"t-{profile}.json.gz")
                 result, where, label = runfile.load(saved)
@@ -61,9 +61,11 @@ class TestTrain(unittest.TestCase):
             self.assertEqual([s["from_steps"] for s in config["sessions"]], [0, 1024])
             self.assertTrue(os.path.exists(os.path.join(out, "progress.csv")))
             self.assertTrue(os.path.exists(os.path.join(out, "progress_2.csv")))
-            steps = [int(v) for v in track_steps(out)]
-            self.assertEqual(steps[3:], sorted(steps[3:]))            # the resumed session goes on
-            self.assertEqual((steps[3], steps[-1]), (1024, 3072))
+            steps = track_steps(out)
+            self.assertEqual(steps[-1], "final")
+            later = [int(v) for v in steps[4:-1]]                     # the resumed session goes on
+            self.assertEqual(later, sorted(later))
+            self.assertEqual((later[0], later[-1]), (1024, 3072))
             with self.assertRaises(SystemExit):                  # a new run never overwrites one
                 in_dir(tmp, lambda: train.main(["--steps", "1024", "--envs", "1", "--name", "t"]))
 
