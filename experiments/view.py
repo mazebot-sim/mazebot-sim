@@ -4,6 +4,12 @@ the wall touches and what the firmware is doing.
     uv run python -m experiments.view --maze 6
     uv run python -m experiments.view --maze 6 --profile demon --start lift
     uv run python -m experiments.view --maze 6 --save runs/maze6.gif --speed 3
+    uv run python -m experiments.view --maze 6 --policy runs/ppo.zip
+
+With --policy a trained model (rl/env.py) drives the corridors in place of
+the PID; the caption says who drives at each step. 'constant:SPEED,STEER'
+in place of a file tries a fixed action. A policy needs the gym extra, a
+.zip the rl extra.
 
 A run is fully decided by its maze seed and run profile, so nothing needs to
 be saved to watch one again: the viewer reruns it with the trace on. In the
@@ -111,7 +117,8 @@ def caption(frame: sim.Frame, result: sim.RunResult, t_lift: float | None) -> st
     phase = fw.PHASE_NAMES[out.phase] if out.phase < len(fw.PHASE_NAMES) else str(out.phase)
     state = fw.STATE_NAMES[out.state] if out.state < len(fw.STATE_NAMES) else str(out.state)
     sign = {fw.DIR_FORWARD: "", fw.DIR_BACKWARD: "-"}
-    return (f"{t:5.1f} s{clock}   {phase}: {state}\n"
+    driver = "   [policy]" if out.policy else ""
+    return (f"{t:5.1f} s{clock}   {phase}: {state}{driver}\n"
             f"PWM L {sign[out.left_dir]}{out.left_pwm}  R {sign[out.right_dir]}{out.right_pwm}   "
             f"IR L {cm(tel.left)}  R {cm(tel.right)}  F {cm(tel.front)} cm\n"
             f"touches {frame.touches}   route {frame.route or '-'}")
@@ -258,6 +265,8 @@ def main(argv=None):
     ap.add_argument("--start", default="0", help="seconds after Start, or 'lift'")
     ap.add_argument("--speed", type=float, default=1.0, help="playback speed, 1 = real time")
     ap.add_argument("--save", help="write a .gif or .mp4 instead of opening a window")
+    ap.add_argument("--policy", help="a trained model (.zip) or 'constant:SPEED,STEER' "
+                    "drives the corridors; default: the firmware alone")
     args = ap.parse_args(argv)
 
     import matplotlib
@@ -266,8 +275,14 @@ def main(argv=None):
     import matplotlib.pyplot as plt
 
     maze = mz.generate(args.cols, args.rows, seed=args.maze)
-    result = sim.run(maze, seed=args.maze, profile=PROFILES[args.profile], trace=True)
-    title = f"maze {args.maze}, {args.profile}"
+    profile = PROFILES[args.profile]
+    policy = None
+    if args.policy:
+        from rl import env as rl_env  # the gym extra
+        policy = rl_env.Driver(rl_env.load(args.policy), profile)
+    result = sim.run(maze, seed=args.maze, profile=profile, trace=True, policy=policy)
+    driver = f"policy {os.path.basename(args.policy)}" if args.policy else "firmware"
+    title = f"maze {args.maze}, {args.profile}, {driver}"
     viewer = Viewer(maze, result, title, first_frame(result, args.start), args.speed)
     if args.save:
         viewer.save(args.save)

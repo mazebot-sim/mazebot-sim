@@ -80,5 +80,25 @@ class TestViewer(unittest.TestCase):
             self.assertGreater(os.path.getsize(path), 1000)
 
 
+    def test_main_with_a_policy(self):
+        import matplotlib
+        matplotlib.use("Agg")
+        try:
+            import rl.env  # noqa: F401
+        except ImportError:
+            self.skipTest("needs the gym extra")
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "run.gif")
+            view.main(["--maze", "1", "--policy", "constant:0.5,0", "--start", "lift",
+                       "--speed", "20", "--save", path])
+            self.assertGreater(os.path.getsize(path), 1000)
+
+    def test_caption_says_when_the_policy_drives(self):
+        r = sim.run(mz.generate(4, 4, seed=1), seed=1, trace=True, policy=lambda d: (120, 120))
+        mine = next(f for f in r.trace if f.out.policy)
+        theirs = next(f for f in r.trace if not f.out.policy)
+        self.assertIn("[policy]", view.caption(mine, r, None))
+        self.assertNotIn("[policy]", view.caption(theirs, r, None))
+
 if __name__ == "__main__":
     unittest.main()

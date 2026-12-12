@@ -92,6 +92,30 @@ class MazeEnvTest(unittest.TestCase):
         self.assertLess(total, -rl_env.FAIL_PENALTY)
         env.close()
 
+    def test_driver_runs_as_the_environment_steps(self):
+        """A model drives a plain run exactly as it drives an episode."""
+        model = rl_env.load("constant:0.5,0.05")
+        env = rl_env.MazeEnv()
+        obs, _ = env.reset(options={"maze_seed": 1, "profile": "demon"})
+        seen, done = [obs], False
+        while not done:
+            obs, _, done, _, info = env.step(model.predict(obs)[0])
+            seen.append(obs)
+        env.close()
+
+        class Recording(rl_env.Driver):
+            def __call__(self, d):
+                got.append(rl_env.observe(d, self.prev or d.telemetry, self.profile))
+                return super().__call__(d)
+        got = []
+        maze = mz.generate(4, 4, seed=1)
+        r = sim.run(maze, seed=1, profile=fw.PROFILE_DEMON, policy=Recording(model, fw.PROFILE_DEMON))
+        self.assertEqual((r.outcome, r.score), (info["outcome"], info["score"]))
+        self.assertEqual(len(got), len(seen) - 1)               # the last obs is the episode's end
+        for a, b in zip(got, seen, strict=False):
+            np.testing.assert_array_equal(a, b)
+
+
     def test_same_seed_same_episode(self):
         def episode():
             env = rl_env.MazeEnv()
