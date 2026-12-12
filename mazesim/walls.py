@@ -19,7 +19,8 @@ from .robot import RobotState, outline
 TOUCH_GAP = 0.5      # s without contact before a new contact counts as a new touch
 STUCK_TIME = 5.0     # s pressed against a wall without moving: stuck, the run ends
 STUCK_MOVE = 0.01    # m; moving less than this ...
-STUCK_TURN = math.radians(2)   # ... and turning less than this counts as not moving
+STUCK_TURN = math.radians(10)  # ... and turning less than this counts as not moving.
+                     # Jammed in a corner, the pull still turns the robot ~0.85 deg/s
 MAX_PUSHES = 8       # rounds of push-out per step: a corner can sit in two walls
 
 

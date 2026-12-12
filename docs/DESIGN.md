@@ -41,7 +41,9 @@ time. Walls are line segments.
 ### Motion model (`mazesim/robot.py`, exists)
 
 Each side follows its commanded speed (from the measured speed line) with a
-first-order lag; rotation on the spot can slide sideways; backing has its
+first-order lag; driving, it pulls to the right on a curve that grows with
+speed (measured forward and backing, 2026-12-12); rotation on the spot can
+slide sideways; backing has its
 own speed factor until it is measured (B6), since the firmware backs out of
 the goal's dead end in every profile (since 2026-12-03). Collision
 (`mazesim/walls.py`, exists): the robot's outline, two rectangles from

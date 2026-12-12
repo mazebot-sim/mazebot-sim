@@ -21,10 +21,28 @@ class TestRobot(unittest.TestCase):
         self.assertEqual(robot.pwm_to_speed(5), 0.0)
 
     def test_straight_at_pwm_90_settles_at_measured_speed(self):
-        s = run(RobotState(), (90, FORWARD, 90, FORWARD), 2.0)
+        p = replace(G05, pull_curve=0.0, pull_curve_per_speed=0.0)
+        s = run(RobotState(), (90, FORWARD, 90, FORWARD), 2.0, p)
         self.assertAlmostEqual(s.v_left, 0.298, places=2)
-        self.assertAlmostEqual(s.y, 0.0, places=9)        # straight along +x
+        self.assertAlmostEqual(s.y, 0.0, places=9)        # straight along +x without the pull
         self.assertAlmostEqual(s.theta, 0.0, places=9)
+
+    def test_pull_matches_the_measured_offset_over_3_m(self):
+        # Measured 2026-12-12, flying start: the centre 22.5 cm right after
+        # 3 m at PWM 90 and 37.9 cm at 255 (mean of forward and backing).
+        for pwm, offset in ((90, -0.225), (255, -0.379)):
+            v = robot.pwm_to_speed(pwm)
+            s = RobotState(v_left=v, v_right=v)
+            while s.x < 3.0:
+                s = robot.step(s, pwm, FORWARD, pwm, FORWARD, 0.005)
+            self.assertAlmostEqual(s.y, offset, delta=0.01)
+
+    def test_pull_is_to_the_right_when_backing_too(self):
+        v = robot.pwm_to_speed(90)
+        s = RobotState(v_left=-v, v_right=-v)
+        while s.x > -3.0:
+            s = robot.step(s, 90, BACKWARD, 90, BACKWARD, 0.005)
+        self.assertAlmostEqual(s.y, -0.225, delta=0.01)   # the robot's right faces -y
 
     def test_coasts_to_a_stop(self):
         s = run(RobotState(v_left=0.3, v_right=0.3), (0, FORWARD, 0, FORWARD), 1.0)

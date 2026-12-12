@@ -36,9 +36,11 @@ class TestMotionInvariants(unittest.TestCase):
     def test_backward_mirrors_forward(self):
         f = drive((150, FORWARD, 150, FORWARD), 2.0, 0.025)
         b = drive((150, BACKWARD, 150, BACKWARD), 2.0, 0.025)
+        # A weaker side pulls to the same side both ways (measured 2026-12-12),
+        # so the heading turns the opposite way when backing.
         self.assertAlmostEqual(b.x, -f.x, places=9)
         self.assertAlmostEqual(b.y, f.y, places=9)
-        self.assertAlmostEqual(b.theta, f.theta, places=9)
+        self.assertAlmostEqual(b.theta, -f.theta, places=9)
 
     def test_right_turn_mirrors_left_turn(self):
         left = drive((100, BACKWARD, 100, FORWARD), 1.0, 0.025)

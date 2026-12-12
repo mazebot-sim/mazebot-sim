@@ -17,11 +17,11 @@ def corridor(width=0.40):
                    entrance=(0, 0), entrance_dir=mz.S, goal=(0, 2), cell=width)
 
 
-def run(maze, state, cmd, seconds):
+def run(maze, state, cmd, seconds, p=G05):
     walls, contacts = WallIndex(maze), Contacts()
     for i in range(round(seconds / DT)):
-        state = robot.step(state, *cmd, dt=DT)
-        state, touched = push_out(state, walls)
+        state = robot.step(state, *cmd, dt=DT, p=p)
+        state, touched = push_out(state, walls, p)
         contacts.update(i * DT, state, touched)
         if contacts.stuck:
             break
@@ -58,8 +58,11 @@ class TestWalls(unittest.TestCase):
     def test_driving_into_the_end_wall_stops_there_and_gets_stuck(self):
         m = corridor()
         s, contacts = run(m, RobotState(x=0.20, y=0.50, theta=math.pi / 2),
-                          (90, FORWARD, 90, FORWARD), 10.0)
-        self.assertAlmostEqual(s.y + G05.front_reach, 1.20, places=3)   # fork tip at the wall
+                          (90, FORWARD, 90, FORWARD), 15.0)
+        # The pull slides it ~8 cm right along the end wall into the corner
+        # (by ~7 s), where it stays, turning slowly: stuck after 5 s more.
+        tip = max(y for poly in outline(s) for _, y in poly)
+        self.assertAlmostEqual(tip, 1.20, places=3)            # fork at the wall
         self.assertEqual(contacts.touches, 1)                  # pressed on: still one touch
         self.assertTrue(contacts.stuck)
 
