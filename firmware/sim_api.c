@@ -24,6 +24,7 @@
 #include "angle.h"
 #include "filter.h"
 #include "linearise.h"
+#include "policy.h"
 #include "protocol.h"
 #include "state_machine.h"
 #include "tape.h"
@@ -41,7 +42,12 @@ typedef struct {
     uint8_t            dist_left;       /* newest forwarded distances */
     uint8_t            dist_right;
     uint8_t            dist_front;
+    uint8_t            dist_rear;       /* in the same frame; main.c drops it today */
     int16_t            gyro_angle;
+
+    /* A learned policy (policy/policy.c), as Styrmodul would run it */
+    policy_memory_t    policy_memory;
+    const policy_net_t *net;            /* NULL: the PID drives */
 } sim_t;
 
 sim_t *sim_new(void)
@@ -57,7 +63,8 @@ sim_t *sim_new(void)
     tape_goal_filter_init(&s->goal_filter);
     state_machine_init(&s->sm);
     /* "No wall" until the first frame, as in styrmodul/main.c. */
-    s->dist_left = s->dist_right = s->dist_front = PROTO_DIST_NONE;
+    s->dist_left = s->dist_right = s->dist_front = s->dist_rear = PROTO_DIST_NONE;
+    policy_memory_init(&s->policy_memory);
     return s;
 }
 
@@ -122,6 +129,7 @@ void pi_forward(sim_t *s)
     s->dist_left  = t->dist_left_cm;
     s->dist_right = t->dist_right_cm;
     s->dist_front = t->dist_front_cm;
+    s->dist_rear  = t->dist_rear_cm;
     s->gyro_angle = t->gyro_angle_ddeg;
     state_machine_sensors_updated(&s->sm);
     state_machine_tape_updated(&s->sm, t->tape_offset);
@@ -234,6 +242,77 @@ void sim_policy_obs(const sim_t *s, int32_t out[6])
     out[3] = sm->returning && !sm->lost_back && route_peek_return(&sm->route, &next) ? (int32_t)next : -1;
     out[4] = sm->motors.left_dir == DIR_FORWARD ? sm->motors.left_pwm : -sm->motors.left_pwm;
     out[5] = sm->motors.right_dir == DIR_FORWARD ? sm->motors.right_pwm : -sm->motors.right_pwm;
+}
+
+/* What the policy is shown, from Styrmodul's own state only. */
+static policy_input_t policy_input(const sim_t *s)
+{
+    const state_machine_t *sm = &s->sm;
+    int32_t obs[6];
+    sim_policy_obs(s, obs);
+    return (policy_input_t){
+        .dist_left_cm = s->dist_left, .dist_right_cm = s->dist_right,
+        .dist_front_cm = s->dist_front, .dist_rear_cm = s->dist_rear,
+        .heading_err_ddeg = (int16_t)obs[1],
+        .left_pwm = (int16_t)obs[4], .right_pwm = (int16_t)obs[5],
+        .returning = sm->returning, .next_move = (int8_t)obs[3],
+        .demon = sm->profile == RUN_PROFILE_DEMON,
+    };
+}
+
+/* The policy's observation now (Q12, POLICY_OBS values), moving its memory
+ * of the step before on: call it once per policy step, as training does. */
+void sim_policy_features(sim_t *s, int16_t out[POLICY_OBS])
+{
+    policy_input_t in = policy_input(s);
+    policy_observe(&in, &s->policy_memory, out);
+}
+
+/* The size of policy_net_t in int16_t: the flat weights rl/export.py writes. */
+int32_t sim_policy_net_size(void)
+{
+    return (int32_t)(sizeof(policy_net_t) / sizeof(int16_t));
+}
+
+/* Let the integer network drive the corridors (NULL: the PID). net points to
+ * sim_policy_net_size() int16_t, kept alive by the caller. */
+void sim_set_net(sim_t *s, const int16_t *net)
+{
+    s->net = (const policy_net_t *)(const void *)net;
+}
+
+/* The network alone, for tests: Q12 observation in, speed and steer out. */
+void sim_policy_act(const int16_t *net, const int16_t obs[POLICY_OBS], int16_t action[POLICY_ACT])
+{
+    policy_act((const policy_net_t *)(const void *)net, obs, action);
+}
+
+/* policy_pwm(), for tests: out left and right PWM. */
+void sim_policy_pwm(int16_t speed, int16_t steer, int32_t out[2])
+{
+    int16_t action[POLICY_ACT] = { speed, steer };
+    uint8_t l, r;
+    policy_pwm(action, &l, &r);
+    out[0] = l;
+    out[1] = r;
+}
+
+/* Styrmodul, one 25 ms tick, with the integer network in place of the PID
+ * wherever ctrl_step_policy() would ask a policy: as the robot would run
+ * it. out as ctrl_step_policy(). */
+void ctrl_step_net(sim_t *s, int32_t out[9])
+{
+    if (s->net == NULL || !corridor_driving(s)) {
+        ctrl_step(s, out);
+        out[8] = 0;
+        return;
+    }
+    int16_t obs[POLICY_OBS], action[POLICY_ACT];
+    uint8_t l, r;
+    sim_policy_features(s, obs);
+    policy_act(s->net, obs, action);
+    policy_pwm(action, &l, &r);
+    ctrl_step_policy(s, out, l, r);
 }
 
 /* Sensormodul's linearisation of one channel (ir_sensor_t), for building

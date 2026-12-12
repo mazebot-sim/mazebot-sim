@@ -11,10 +11,15 @@ Action, two numbers in [-1, 1], bounded so the policy can only steer:
     speed   the mean PWM, from PWM_FLOOR (-1) to 255 (+1)
     steer   half the difference between the sides, up to the PID's own
             limit (PID_OUTPUT_LIMIT); positive steers left, as the PID's u
-Both sides stay forward and between PWM_FLOOR and 255.
+Both sides stay forward and between PWM_FLOOR and 255. The action is
+rounded to Q12 and turned into PWM exactly as policy_pwm() does on the
+robot (firmware/policy/policy.c).
 
-Observation (OBS_SIZE floats), only what the robot itself knows:
-    0-3     left, right, front, rear distance, metres (NO_WALL: nothing in range)
+Observation (OBS_SIZE floats), only what Styrmodul itself knows, computed
+by the same C code that would run there (policy_observe()), Q12 / 4096:
+    0-3     left, right, front, rear distance, metres (NO_WALL: nothing in
+            range), as last forwarded to Styrmodul. The rear comes in the
+            same telemetry frame; Styrmodul's main.c has to keep it
     4-6     left, right, front at the previous policy step
     7       heading error against the corridor's heading, in units of 90°, at most ±2
     8-9     the latest left and right PWM / 255
@@ -45,29 +50,38 @@ from mazesim import maze as mz
 from mazesim import sim
 from mazesim.params import G05, RobotParams
 
-PWM_FLOOR = 30                # guess: well above pwm_start (9), the tracks surely move
+PWM_FLOOR = 30                # policy.h POLICY_PWM_FLOOR; guess: well above pwm_start (9)
 PWM_MAX = 255
-PID_OUTPUT_LIMIT = 127        # styrmodul/pid.h: the PID's largest steering, PWM steps
+PID_OUTPUT_LIMIT = 127        # policy.h POLICY_STEER_MAX, styrmodul/pid.h: the PID's largest steering
 SEARCH_TIME_WEIGHT = 0.05     # per second of search: not scored, only kept from crawling
 FAIL_PENALTY = 100.0          # an attempt that does not finish, worse than any finished score
 TRAIN_SEEDS = 10_000_000      # training mazes: TRAIN_SEED_START + 0..TRAIN_SEEDS-1
 NO_WALL = 2.0                 # m: the observation for "nothing in range"
-OBS_SIZE = 17
+OBS_SIZE = fw.POLICY_OBS
 PROFILES = {"safe": fw.PROFILE_SAFE, "demon": fw.PROFILE_DEMON}
 
 
+def _div_round(num: int, den: int) -> int:
+    """policy.c div_round(): to the nearest, halves away from zero."""
+    q = (abs(num) + den // 2) // den
+    return q if num >= 0 else -q
+
+
+def to_q12(action) -> tuple[int, int]:
+    """The action, clipped to [-1, 1], in Q12 as the robot holds it."""
+    return tuple(round(float(np.clip(a, -1.0, 1.0)) * fw.POLICY_ONE) for a in action)
+
+
 def to_pwm(action) -> tuple[int, int]:
-    """The action as left and right PWM, both forward."""
-    speed, steer = (float(np.clip(a, -1.0, 1.0)) for a in action)
-    base = PWM_FLOOR + (speed + 1.0) / 2.0 * (PWM_MAX - PWM_FLOOR)
-    u = steer * PID_OUTPUT_LIMIT
-    left = min(PWM_MAX, max(PWM_FLOOR, round(base - u)))
-    right = min(PWM_MAX, max(PWM_FLOOR, round(base + u)))
-    return left, right
-
-
-def _metres(cm: int) -> float:
-    return NO_WALL if cm == fw.DIST_NONE else cm / 100.0
+    """The action as left and right PWM, both forward: policy_pwm() in
+    policy.c, which a test holds this to."""
+    speed, steer = to_q12(action)
+    one = fw.POLICY_ONE
+    base = (speed + one) * (PWM_MAX - PWM_FLOOR)
+    u = steer * 2 * PID_OUTPUT_LIMIT
+    left = PWM_FLOOR + _div_round(base - u, 2 * one)
+    right = PWM_FLOOR + _div_round(base + u, 2 * one)
+    return min(PWM_MAX, max(PWM_FLOOR, left)), min(PWM_MAX, max(PWM_FLOOR, right))
 
 
 class MazeEnv(gym.Env):
@@ -104,7 +118,7 @@ class MazeEnv(gym.Env):
                 # Over without a single corridor step: nothing to learn here.
                 if "maze_seed" in options:
                     raise RuntimeError(f"maze {self.maze_seed}: no corridor for the policy") from None
-        self._prev = self._decision = decision
+        self._decision = decision
         info = self._info()
         info["t"] = decision.t       # the search before the first policy step is not in any reward
         return self._obs(decision), info
@@ -117,7 +131,7 @@ class MazeEnv(gym.Env):
             self._steps = None
             return self._end(prev, done.value)
         reward = self._reward(prev, decision.t, decision.touches, decision.t_lift)
-        self._prev, self._decision = prev, decision      # _obs() reads both
+        self._decision = decision
         return self._obs(decision), reward, False, False, self._info()
 
     def close(self):
@@ -150,22 +164,13 @@ class MazeEnv(gym.Env):
         return {"maze_seed": self.maze_seed, "profile": self.profile}
 
     def _obs(self, d: sim.Decision) -> np.ndarray:
-        return observe(d, self._prev.telemetry, self.profile)
+        return observe(d)
 
 
-def observe(d: sim.Decision, prev: fw.Telemetry, profile: int) -> np.ndarray:
-    """The observation at a policy step (the module docstring); prev: the
-    telemetry at the policy step before (d's own at the first)."""
-    tel = d.telemetry
-    o = np.zeros(OBS_SIZE, dtype=np.float32)
-    o[0:4] = [_metres(tel.left), _metres(tel.right), _metres(tel.front), _metres(tel.rear)]
-    o[4:7] = [_metres(prev.left), _metres(prev.right), _metres(prev.front)]
-    o[7] = np.clip(d.obs.heading_err / 900.0, -NO_WALL, NO_WALL)
-    o[8:10] = [d.obs.left_pwm / PWM_MAX, d.obs.right_pwm / PWM_MAX]
-    o[10] = d.obs.returning
-    o[11 + (d.obs.next_move if d.obs.next_move >= 0 else 4)] = 1.0
-    o[16] = profile == fw.PROFILE_DEMON
-    return o
+def observe(d: sim.Decision) -> np.ndarray:
+    """The observation at a policy step (the module docstring), as the C
+    code computed it."""
+    return np.asarray(d.features, dtype=np.float32) / fw.POLICY_ONE
 
 
 class Constant:
@@ -194,10 +199,8 @@ class Driver:
     evaluating."""
 
     def __init__(self, model, profile: int):
-        self.model, self.profile, self.prev = model, profile, None
+        self.model, self.profile = model, profile      # the profile is in the observation
 
     def __call__(self, d: sim.Decision) -> tuple[int, int]:
-        prev = self.prev if self.prev is not None else d.telemetry
-        action, _ = self.model.predict(observe(d, prev, self.profile), deterministic=True)
-        self.prev = d.telemetry
+        action, _ = self.model.predict(observe(d), deterministic=True)
         return to_pwm(action)

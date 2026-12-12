@@ -7,6 +7,8 @@ One environment per core, each on random training mazes (seed 100 000 and
 up, never the evaluation mazes 1..100). Writes to runs/<name>/:
     model.zip               the final policy, for experiments.view and
                             experiments.batch (--policy)
+    policy_net.c            the same policy in integers for Styrmodul
+                            (rl/export.py)
     checkpoints/            the policy every --save-every steps
     progress.csv            PPO's own numbers, plus per finished episode
                             window: the share finished and the mean score
@@ -26,12 +28,16 @@ from stable_baselines3.common.callbacks import BaseCallback, CheckpointCallback
 from stable_baselines3.common.logger import configure
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor, VecNormalize
 
+from mazesim import firmware as fw
 from mazesim import sim
 from rl.env import MazeEnv
 
 GAMMA = 0.999        # an attempt is thousands of 25 ms steps; the way back's cost lies far ahead
 N_STEPS = 1024       # per environment and update
 WINDOW = 100         # finished episodes the logged share and score average over
+# The policy's size is the one Styrmodul runs (firmware/policy/policy.h);
+# the value network is used in training only and may be larger.
+NET_ARCH = {"pi": [fw.POLICY_H1, fw.POLICY_H2], "vf": [64, 64]}
 
 
 class Outcomes(BaseCallback):
@@ -82,14 +88,16 @@ def main(argv=None):
     envs = VecNormalize(VecMonitor(envs), norm_obs=False, norm_reward=True, gamma=GAMMA)
 
     model = PPO("MlpPolicy", envs, n_steps=N_STEPS, batch_size=1024, gamma=GAMMA,
-                seed=args.seed, device="cpu", verbose=0)
+                policy_kwargs={"net_arch": NET_ARCH}, seed=args.seed, device="cpu", verbose=0)
     model.set_logger(configure(out, ["stdout", "csv"]))
     every = max(1, args.save_every // args.envs)
     callbacks = [Outcomes(), CheckpointCallback(every, os.path.join(out, "checkpoints"), "model")]
     model.learn(args.steps, callback=callbacks)
     model.save(os.path.join(out, "model"))
     envs.close()
-    print(f"written to {out}/model.zip")
+    from rl import export
+    export.write(model, os.path.join(out, "policy_net.c"))
+    print(f"written to {out}/model.zip and {out}/policy_net.c")
 
 
 if __name__ == "__main__":

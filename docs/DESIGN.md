@@ -234,7 +234,11 @@ traces; `--save run.mp4` writes a video instead.
   on the search time; an attempt that does not finish costs the rest of the
   10 minutes plus a penalty, so failing early never pays (`rl/env.py`).
   Training (`rl/train.py`): Stable-Baselines3 PPO on the CPU, one
-  environment per core, rewards scaled while training only. Its score is
+  environment per core, rewards scaled while training only. The policy is
+  built to run on Styrmodul: a 32 + 32 network in integers in C
+  (`firmware/policy/`), whose observation is computed by the same C from
+  Styrmodul's own state during training; `rl/export.py` writes a trained
+  model as that network, and the simulator can drive with it. Its score is
   set against the firmware's own driving on the same mazes
   (`experiments/batch.py --policy`). (Decided 2026-12-12;
   before, the policy replaced only the PID.)

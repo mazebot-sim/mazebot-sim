@@ -89,6 +89,10 @@ uv run python -m experiments.batch --policy runs/ppo/model.zip --profiles safe,d
 uv run python -m experiments.view --maze 6 --policy runs/ppo/model.zip
 ```
 
+The policy is built to run on the robot's Styrmodul, in integers in C
+(`firmware/policy/`). Training writes it as `runs/ppo/policy_net.c`, and
+`--c` scores that C network instead of the Python model.
+
 
 CI on GitHub runs the same checks, plus a coverage report, on every push to
 `main` and every pull request.

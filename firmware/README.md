@@ -64,3 +64,27 @@ patch.
   no opening, got lost and drove back to the goal, taking the T for the
   finish line. In 60 mazes per profile: safe finished 37 -> 57, demon
   35 -> 52, super demon 32 -> 44.
+
+## The learned policy
+
+`policy/` is our own code, not the course repository's: the learned policy
+for the corridors as Styrmodul would run it (`docs/decisions.md`
+2026-12-12). Integers only (Q12), weights in flash on the AVR, plain C99.
+`policy_observe()` builds what the policy is shown from Styrmodul's own
+state, `policy_act()` runs the network and `policy_pwm()` turns its answer
+into PWM. Training takes its observation from the same code, and
+`sim_api.c` (`ctrl_step_net()`) runs the network in the simulator, so the
+batch scores the code the robot would run (`experiments/batch.py --policy
+... --c`). `rl/export.py` writes a trained model's weights as
+`policy_net.c`.
+
+To try it on the robot, in the course repository's Styrmodul:
+
+- add `policy.c`, `policy.h` and a `policy_net.c`;
+- keep the rear distance from `MSG_TELEMETRY` in `main.c`, as `pi_forward()`
+  here does (`main.c` drops it today);
+- where the state machine drives a corridor with the PID, use the policy's
+  PWM and count the distances with it, as `ctrl_step_policy()` in
+  `sim_api.c` does; switched on by a run profile, so the PID stays;
+- measure how long one policy step takes: estimated from the compiled code
+  at about 90 000 cycles, some 11 ms of the 25 ms step at 8 MHz.

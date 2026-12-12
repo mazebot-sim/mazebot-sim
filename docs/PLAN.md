@@ -139,7 +139,15 @@ score is set against the firmware's own on the same mazes.
       lag, acceleration, pull, corridor width)
 - [x] Training script (`rl/train.py`, PPO on all cores) and evaluation on
       the reference mazes (`experiments/batch.py --policy`)
-- [ ] Train a policy that beats the reference on held-out mazes
+- [x] The policy as Styrmodul would run it: integers in C
+      (`firmware/policy/`), its observation computed there for training
+      too, export of a trained model (`rl/export.py`), and the simulator
+      running the C network (`experiments/batch.py --policy ... --c`)
+- [ ] Train a policy that beats the reference on held-out mazes, also as
+      the C network
+- [ ] On the robot (the team's call): the policy in Styrmodul, switched on
+      by a run profile with the PID kept, and one policy step timed
+      (estimated 11 ms of 25; `firmware/README.md`)
 
 ### 5. Write-up
 
