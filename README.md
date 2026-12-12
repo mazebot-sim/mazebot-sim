@@ -67,6 +67,14 @@ all cores; the score is in [`docs/reference.md`](docs/reference.md)):
 uv run python -m experiments.batch
 ```
 
+Watch one run (needs `uv sync --extra viz`; space pauses, the right arrow
+steps), or save it as a GIF:
+
+```
+uv run python -m experiments.view --maze 6 --profile demon
+uv run python -m experiments.view --maze 6 --start lift --save runs/maze6.gif --speed 3
+```
+
 CI on GitHub runs the same checks, plus a coverage report, on every push to
 `main` and every pull request.
 

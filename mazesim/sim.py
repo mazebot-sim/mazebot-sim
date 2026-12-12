@@ -23,6 +23,7 @@ from __future__ import annotations
 import math
 import random
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
 from . import firmware as fw
 from . import maze as mz
@@ -43,6 +44,16 @@ FINISHED, SHORT, STUCK, LOST, MISSED, DROPPED, TIMEOUT = (
     "finished", "short", "stuck", "lost", "missed", "dropped", "timeout")
 
 
+class Frame(NamedTuple):
+    """One Styrmodul step of a traced run."""
+    t: float                        # s since power-on
+    state: RobotState               # where the robot is
+    telemetry: fw.Telemetry         # what the firmware last got
+    out: fw.Outputs                 # what it commanded
+    route: str                      # its route so far (Firmware.route())
+    touches: int                    # wall touches counted so far
+
+
 @dataclass
 class RunResult:
     outcome: str                    # FINISHED, or why not
@@ -54,7 +65,9 @@ class RunResult:
     touches_return: int
     profile: int
     seed: int
-    trace: list = field(default_factory=list)   # per Styrmodul step, when asked for
+    trace: list = field(default_factory=list)   # Frame per Styrmodul step, when asked for
+    touch_points: list = field(default_factory=list)   # (t, x, y) of each touch
+    start_time: float = START_AT    # s after power-on when Start was pressed
 
     @property
     def touches(self):
@@ -119,8 +132,8 @@ def run(maze: mz.Maze, seed: int = 0, profile: int = fw.PROFILE_SAFE, speed: int
             out = firmware.step()
             motors = out.motors
             if trace:
-                rows.append((t, state.x, state.y, state.theta, firmware.telemetry(), out,
-                             firmware.route()))
+                rows.append(Frame(t, state, firmware.telemetry(), out, firmware.route(),
+                                  contacts.touches))
             if started:
                 if out.lifted and t_lift is None:
                     t_lift = t
@@ -171,6 +184,7 @@ def run(maze: mz.Maze, seed: int = 0, profile: int = fw.PROFILE_SAFE, speed: int
         profile=profile,
         seed=seed,
         trace=rows,
+        touch_points=list(contacts.touch_points),
     )
     firmware.close()
     return result
