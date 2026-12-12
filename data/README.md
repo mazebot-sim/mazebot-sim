@@ -79,6 +79,8 @@ measurement. Each is marked as an estimate in `mazesim/params.py` or here.
 | C1 | On the spot at PWM 145: 160°/s; at 190: 244°/s, steady | `spin_rate_slope`, `spin_pwm_start`, between and beyond the two measured points |
 | C2 | Slide under 3 cm per half turn; the object changes nothing; `rotation_left_gain` stays 1.0 | One run per case 2026-12-12 |
 | S2 | Drift −2°/min after every power-on; noise below what the GUI shows | One 5 min run 2026-11-19 |
+| Raw | IR: ADC from Sensormodul's tables read backwards; peak at ~3 cm (short) and ~15 cm (long), half the peak at 0 cm, ~0.2 V (ADC 40) with nothing in range; lost beyond 45° askew. Gyro: bias ±20 raw steps (±0.3°/s), noise 2 steps. Tape: 800 over tape, 100 over the floor, noise 30 (threshold 450) | Guesses, from the data sheets' figures and `tape.h`; only matter near their limits (a wall closer than 4 cm, a dirty floor). `ir_short_peak`, `ir_long_peak`, `ir_fold_zero`, `ir_floor_adc`, `ir_lost_angle_deg`, `gyro_*_lsb`, `tape_*` |
+| Brake | `brake_decel_max` 4 m/s² (3–5): from PWM 170, ~8.5 cm from the tape sensor on the line to the stop | The team's note at `SM_LINE_TO_REAR_MM` 0 (course repository, 2026-11-26): a little less than half the robot over the line. Measure: where the rear edge stops past the line, safe and demon, 2–3 runs each |
 | A3 | Sensor angles: front 0°, sides ±90°, rear 180°; the 11 tape detectors evenly spaced over 11.2 cm, ~1 cm apart | How they are mounted |
 
 ## Dropped (2026-12-12)

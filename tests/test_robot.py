@@ -89,5 +89,17 @@ class TestRobot(unittest.TestCase):
         self.assertGreater(math.hypot(s.x, s.y), 0.005)
 
 
+    def test_braking_limited_by_grip(self):
+        """Full PWM backwards from PWM 170 slows at brake_decel_max, not ~1 g."""
+        v0 = robot.pwm_to_speed(170, G05)
+        s = robot.RobotState(v_left=v0, v_right=v0)
+        s = robot.step(s, 255, robot.BACKWARD, 255, robot.BACKWARD, dt=0.025, p=G05)
+        self.assertAlmostEqual(v0 - s.v_left, G05.brake_decel_max * 0.025, places=6)
+
+    def test_speeding_up_is_not_limited(self):
+        s = robot.step(robot.RobotState(), 255, robot.FORWARD, 255, robot.FORWARD, dt=0.025, p=G05)
+        self.assertGreater(s.v_left, G05.brake_decel_max * 0.025)
+
+
 if __name__ == "__main__":
     unittest.main()

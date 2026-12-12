@@ -1,0 +1,4 @@
+-std=c99
+-Ivendor/protocol
+-Ivendor/styrmodul
+-Ivendor/sensormodul

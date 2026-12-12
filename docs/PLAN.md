@@ -82,24 +82,24 @@ project's firmware is finished and copied into `firmware/vendor/`
       noise, lag (`mazesim/sensors.py`)
 - [x] Gyro heading with drift, scale error and noise
 - [x] CI on GitHub: ruff, tests, coverage
-- [ ] `firmware/sim_api.c` and `firmware/Makefile`: one shared library
-- [ ] `mazesim/firmware.py`: load it with `ctypes`
-- [ ] IR as ADC values through Sensormodul's linearisation, so the firmware
+- [x] `firmware/sim_api.c` and `firmware/Makefile`: one shared library
+- [x] `mazesim/firmware.py`: load it with `ctypes`
+- [x] IR as ADC values through Sensormodul's linearisation, so the firmware
       gets the same front distance as on the robot (`linearise_front()`
       merges the two front sensors)
-- [ ] Tape detectors over the goal T and the start/finish line, through
+- [x] Tape detectors over the goal T and the start/finish line, through
       Sensormodul's tape code: the firmware finds the goal and the finish by
       them
-- [ ] `mazesim/sim.py`: physics every 5 ms, `state_machine_step()` every
+- [x] `mazesim/sim.py`: physics every 5 ms, `state_machine_step()` every
       25 ms, `run()`, `RunResult`: the timed time (from the lift until the
       whole robot is past the finish line), wall touches over the whole
       attempt, the score (timed time + 5 s per touch), finished or why not
       (stuck, 10 minutes, the firmware stopped)
 - [ ] Reference score: the firmware as it is, in each run profile (safe,
       demon, super demon), over a fixed set of mazes
-- [ ] IR reading lost when the wall is more than ~45° askew (S1b estimate)
+- [x] IR reading lost when the wall is more than ~45° askew (S1b estimate)
 - [ ] `experiments/view.py`: replay a run with graphics, `--save` to GIF/MP4
-- [ ] CI: add the firmware build
+- [x] CI: add the firmware build
 
 ### 3. Many runs
 

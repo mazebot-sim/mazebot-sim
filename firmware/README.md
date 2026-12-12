@@ -38,3 +38,13 @@ It also wraps every `#define` with a value in `styrmodul` and `sensormodul`
 in `#ifndef`, so a build can change a setting without touching the code,
 e.g. `-DSM_APPROACH_CM=55u`. The default stays the firmware's own.
 `protocol` is left as it is: the message format is not something to tune.
+
+## The library
+
+`sim_api.c` does what the boards' main loops do around the logic
+(Sensormodul's 20 ms tick, the Pi's forwarding and Start, Styrmodul's 25 ms
+step), with plain integers in and out. `make -C firmware` builds it and the
+logic into `build/libmazefw.dylib` (`.so` on Linux); `mazesim/firmware.py`
+runs `make` itself the first time it is needed, so a changed C file is
+rebuilt automatically. `make DEFS=-DSM_APPROACH_CM=55u` builds with another
+setting.
