@@ -33,26 +33,15 @@ already have is in [`data/README.md`](../data/README.md); exactly how to
 measure each item, how often and in what form, is in
 [`data/PROTOCOL.md`](../data/PROTOCOL.md).
 
-Level 1 (the learned corridor steering) first, in the order of the
-protocol's sessions:
+Cut down on 2026-12-12 (`docs/decisions.md`): the rest is estimated or
+dropped, see `data/README.md`.
 
-- [ ] Session 1: A3 sensor positions, T1 track details, B4 pull to one side
-- [ ] Session 2: B1 speed at more PWM values and the lowest that moves,
-      B2 start from standstill, D1 turning radius, D2 dead band
-      (needs a temporary Styrmodul build)
-- [ ] Session 3: S1 and S1b side IR vs distance and angle, S2 gyro standing
-      still, C3 gyro scale, V2 straight corridor with today's PID
-- [ ] Add a CSV telemetry log to the course GUI (improves V2, needed for V1
-      and V3; a change in the course repository the team must agree to)
-
-Then, for whole runs:
-
-- [ ] Session 4: A1, A2 fork and rear reach, A4 weight, B3 roll-out,
-      B6 backing at PWM 110 and 150, B5 battery effect
-- [ ] Session 5: C1 rotation rate, C2 slide with the trim, C4 autonomous
-      turn accuracy, S3 tape sensor at the goal T
-- [ ] Session 6: V1 manoeuvres, V3 whole mazes and V4 the finish line,
-      logged, with video; B7 active braking read from the videos
+- [x] Geometry (A1, A2, A3 positions), pull to one side (B4), backing at
+      PWM 90 and 255 (B6), half turns at PWM 100 and 255 (C1, C2)
+- [x] Estimates in place of B1, B2, B3, S1, S1b and C3; T1 from the track
+      specification
+- [x] Estimates for the rest: B4, B6 at PWM 110 and 150, C1 at 145 and
+      190, C2, S2, A3 sensor angles. No more measurements
 
 ## Milestones
 

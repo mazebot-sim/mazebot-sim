@@ -1,0 +1,20 @@
+# A1, A2, A3: robot geometry and sensor positions from the chassis centre (x forward, y left)
+# how: ruler on the robot. The chassis centre is the point between the side sensors, 1 cm behind the
+# middle of the 20 x 20 cm body. Sensors are 1.2 cm wide; x is the face of each sensor. The wheels are
+# inside the 20 cm. The fork is centred. Sensor angles and the 11 tape detectors one by one not measured.
+part,x_cm,y_cm,angle_deg
+body_front_left,11.0,10.0,
+body_front_right,11.0,-10.0,
+body_rear_left,-9.0,10.0,
+body_rear_right,-9.0,-10.0,
+fork_tip_left,18.5,4.0,
+fork_tip_right,18.5,-4.0,
+rearmost_point,-9.0,0.0,
+ir_side_left,0.0,7.0,
+ir_side_right,0.0,-7.0,
+ir_front_left,10.0,3.5,
+ir_front_right,10.0,-3.5,
+ir_rear,-8.0,0.0,
+tape_sensor_centre,15.0,0.0,
+tape_sensor_left_end,15.0,5.6,
+tape_sensor_right_end,15.0,-5.6,

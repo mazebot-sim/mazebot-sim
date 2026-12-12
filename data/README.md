@@ -8,25 +8,25 @@ says where they come from.
 
 | Quantity | Value | Source | In `params.py` |
 |---|---|---|---|
-| Robot width, length | 20 cm, 26.5 cm with fork | measured 2026-11-18 | `width`, `length_with_fork` |
-| Fork reach from the centre | ~16.5 cm | estimate, **measure (A1)** | `front_reach` |
-| Front sensor ahead of the centre | 10 cm | measured 2026-11-18 | `front_sensor_ahead` |
-| Speed per PWM | 3.68 mm/s × (PWM − 9) | derived from two points measured 2026-11-17: PWM 90, 1 m in 3.35 s; PWM 255, 2 m in 2.21 s (`2026-11-17_speed_flying_start.csv`). Two points only: B1 checks the line | `speed_slope`, `pwm_start` |
-| Straight-line pull | slight drift to the right at equal PWM, visible over a few metres | observed 2026-11-19, not measured | none yet |
-| Slide when rotating on the spot | ~5 cm to the right per half turn, either direction | tape-cross test 2026-11-19, **before** the 10 % trim (`DRIVE_ROTATE_TRIM_PCT`, in every rotation since); with the trim "much better", not measured. C2 replaces it; the firmware also holds the robot 2 cm left of the middle because of it (`SM_CENTRE_LEFT_CM`) | `rotation_left_gain` (not fitted yet) |
-| Backing speed | none | not measured; the firmware backs out of the goal's dead end at PWM 110 (safe) and 150 (demon, super demon) since 2026-12-03 (B6) | `reverse_speed_gain` (guess 1.0) |
+| Robot body | 20 × 20 cm, wheels inside; the centre (between the side sensors) 1 cm behind the body's middle, so the body runs from 11 cm ahead to 9 cm behind it | measured 2026-12-12 (`2026-12-12_A1_A2_A3_geometry.csv`) | `width`, `rear_reach` |
+| Fork | 7.5 cm ahead of the body, 8 cm wide, centred: tip 18.5 cm from the centre; 27.5 cm long with the fork (26.5 cm on 2026-11-18) | measured 2026-12-12 | `front_reach`, `length_with_fork` |
+| IR sensors | 1.2 cm wide. Front: 1 cm in from the front (10 cm ahead), 7 cm apart centre to centre. Sides: at the centre, 3 cm in from the body's sides (7 cm from the centre). Rear: in the middle, 1 cm in (8 cm behind). Angles not measured | measured 2026-12-12 | `front_sensor_ahead`, `rear_sensor_behind`; sides in the CSV until the sensor model |
+| Speed per PWM | 3.68 mm/s × (PWM − 9) | derived from two points measured 2026-11-17: PWM 90, 1 m in 3.35 s; PWM 255, 2 m in 2.21 s (`2026-11-17_speed_flying_start.csv`). Checked 2026-12-12 over 3 m: 0.291 and 0.908 m/s along the drifting arc, within 3 % (`2026-12-12_speed_3m.csv`). Two PWM values only: B1 checks the line | `speed_slope`, `pwm_start` |
+| Straight-line pull | to the right at equal PWM, forward and backing: over 3 m 24 cm at PWM 90 and 39 cm at 255 forward, 21 and 37 cm backing; a constant curve of 3.1°/m (90) and 4.9°/m (255) forward, 2.6 and 4.7°/m backing. The same direction both ways means the right side is the weaker one, not a sloping floor. Unchecked, the robot reaches a wall of a 40 cm corridor after ~1.9 m (90) and ~1.5 m (255) | measured 2026-12-12, 2 runs per case (`2026-12-12_B4_straight_pull.csv`, `2026-12-12_B6_backing.csv`) | none yet: the motion model drives straight |
+| Slide when rotating on the spot | ~5 cm to the right per half turn, either direction, **before** the 10 % trim (`DRIVE_ROTATE_TRIM_PCT`, in every rotation since); with the trim 3 cm right (turning right) and 1 cm right (left) at PWM 100, under 1 cm at 255 | tape-cross test 2026-11-19; with the trim 2026-12-12, one run per case (`2026-12-12_C1_C2_half_turns.csv`). C2 still needs 5 runs and the object; the firmware also holds the robot 2 cm left of the middle because of it (`SM_CENTRE_LEFT_CM`) | `rotation_left_gain` (not fitted yet) |
+| Backing speed | the same as forward: 3 m backing took the same time as forward at PWM 90 and 255 (not written down) | 2026-12-12. The firmware backs at PWM 110 (safe) and 150 (demon, super demon) since 2026-12-03, not measured | `reverse_speed_gain` = 1.0 |
 | Active braking | backwards at PWM 150 for 2 ticks from 170, 5 from 255 at a node; at PWM 255 for 3–4 ticks past the finish line | firmware guesses (`SM_ACTIVE_BRAKE_PWM`, `SM_FINISH_BRAKE_PWM`), not measured (B7) | none yet |
-| Rotation rate | PWM 255 turned too far past 90°, 145 fine, 100 slow; at PWM 100 one 90° left turn reached only ~70° in 2 s (2026-11-13, cause not checked) | observations 2026-11-13 to 11-17, not measured (C1) | `track_width_eff` is a guess; the 2 s observation suggests it may be far off |
+| Rotation rate on the spot | half a turn in 2.8 s right, 2.6 s left at PWM 100 (67°/s); 0.65 and 0.63 s at 255 (281°/s); start and stop included. Fitted with the start-up lag: 1.87°/s per PWM above PWM 59.5, steady 76°/s at 100 and 365°/s at 255, so the skid eats the low PWM values; no single track width fits both (0.58 m at 100, 0.37 m at 255) | measured 2026-12-12, one run per case (`2026-12-12_C1_C2_half_turns.csv`), GUI at 90 (manual rotation runs at 100). 145 and 190 estimated | `spin_rate_slope`, `spin_pwm_start` |
 | 180 in a dead end | arrived ~20° askew from zigzag, 3-7 cm off centre; the rear wheel hit the right wall rotating left, the fork the right wall rotating right | 2026-11-18 and 11-19, `2026-11-18_dead_end_180.csv` | validation (V1) |
 | Sensor lag | ~150 ms | estimate (moving average, Pi forwarding, confirmation ticks), set 2026-11-17, never measured on its own | `sensor_lag`; with Sensormodul's code in the loop it becomes a check, not an input |
-| Roll-out | 70 ms (~2 cm at PWM 90) | **guess** in the firmware (`SM_OPENING_ROLLOUT_MS`), not measured | `coast_tau` |
-| Braking from PWM 255 to 90 | 160 ms × the speed shed | derived 2026-11-18 from Läge B: 6, 12, 11 cm past at PWM 255 (`2026-11-18_opening_stop_offsets.csv`) | none yet |
+| Roll-out | 100 ms: ~3 cm from PWM 90, ~9 cm from 255 | **estimate** 2026-12-12 (B3 below); the firmware guesses 70 ms (`SM_OPENING_ROLLOUT_MS`) | `coast_tau` |
+| Braking from PWM 255 to 90 | 160 ms × the speed shed | derived 2026-11-18 from Läge B: 6, 12, 11 cm past at PWM 255 (`2026-11-18_opening_stop_offsets.csv`) | `accel_tau` (B2 below) |
 | Where a side opening is seen | when the robot's centre is at the opening's near corner | 2026-11-17, robot pushed by hand past an opening, GUI read: the side sensors sit at the chassis centre | sensor positions (A3) |
 | Stop position at openings | at PWM 90 with the way ahead open, 6 cm past the middle, three of three (2026-11-19); with a wall ahead spot on | `2026-11-18_opening_stop_offsets.csv`. **Old firmware:** target 200 mm past the corner (170 since 2026-11-25), wall stop 15 cm (16, and 18 on the way back, since 2026-11-30/12-01). Validate against the firmware of the day the data was taken, or measure again (V1) | validation (V1) |
 | Side IR range | 4–27 cm, beyond = "no wall" (data sheet 4–30 cm; Sensormodul's table stops at 27). Styrmodul calls a side open above 25 cm (20 until 2026-12-01), so noise between 23 and 29 cm decides false nodes | data sheet and Sensormodul's linearisation | `ir_short_range` |
-| Rear IR | GP2Y0A41SK0F like the sides, on ADC7, telemetry byte 6; fitted 2026-11-27; not used by the firmware yet. Position not measured (A3) | course repository `WIRING.md` | `rear_sensor_behind` (guess) |
+| Rear IR | GP2Y0A41SK0F like the sides, on ADC7, telemetry byte 6; fitted 2026-11-27; not used by the firmware yet; 8 cm behind the centre | course repository `WIRING.md`; position measured 2026-12-12 | `rear_sensor_behind` |
 | Front IR range | two sensors, front-left short range 4–27 cm, front-right long range 20–150 cm. Since 2026-12-01: the short one decides below 15 cm (`FRONT_NEAR_TRUST_CM`, 20 until 2026-11-26), and from 15 to 25 cm while the long one reads 30 cm or less; the long one otherwise | data sheet, Sensormodul's `linearise_front()` | `ir_short_range`, `ir_long_range` |
-| Tape sensor | 11 detectors, ~11 cm wide, under the front; goal or line reported at 5 or more detectors on tape, after 1 sweep | track specification 1.0 [2.6]; Sensormodul `TAPE_GOAL_DETECTORS_MIN`. Position not measured (A3) | `tape_detectors`, `tape_sensor_width`, `tape_sensor_ahead` (guess) |
+| Tape sensor | 11 detectors, 11.2 cm wide, centred 4 cm ahead of the body (15 cm ahead of the centre, 24 cm ahead of the rear edge); goal or line reported at 5 or more detectors on tape, after 1 sweep | measured 2026-12-12; Sensormodul `TAPE_GOAL_DETECTORS_MIN`. The detectors one by one not measured | `tape_detectors`, `tape_sensor_width`, `tape_sensor_ahead` |
 | Gyro drift | −2°/min, steady | one run standing still for 5 min, 2026-11-19 (`2026-11-19_gyro_drift_standstill.csv`) | `gyro_drift_dps` |
 | Gyro scale | a hand-turned 180° read 184.6° | one reading by eye, 2026-11-18; within reading error (C3 measures it) | none yet |
 | Fork | servo pulse 1000 µs lowered to 2000 µs raised; lifting at full servo speed right after stopping tipped the table, 1 s wait and a 2 s lift did not | firmware `gripper.h`; observed 2026-11-20 | fork model (later) |
@@ -35,42 +35,61 @@ says where they come from.
 | Corridors | 40 ± 2 cm wide, a tree, 90° turns | track specification 1.0, 2.8–2.10 | `maze.CELL` = 40 cm; random width planned |
 | Start/finish line | ~8 cm long, centred across the entrance; the robot must cross within ~±3 cm of the middle to see it | track specification 1.0, 2.6 and figure 1 | `maze.START_LINE_LENGTH` |
 | Goal | object 20 cm from the end wall, centred; T cross bar 8 cm wide, ~5 cm before it | track specification 1.0, 3.3–3.6 and figure 2 | `maze.T_BAR_WIDTH`, `T_TO_OBJECT`, `OBJECT_FROM_END` |
-| Driving speeds | search at the GUI's speed (PWM 90 or 255); way back at 170 (safe) or 255 (demon, super demon); on the goal T at 35; turns at 100–145 (super demon up to 190); backing at 110 or 150 | course repository, Styrmodul (2026-12-03) | which speeds B1, C1 and V2 cover |
+| Driving speeds | search at the GUI's speed (PWM 90 or 255); way back at 170 (safe) or 255 (demon, super demon); on the goal T at 35; turns at 100–145 (super demon up to 190); backing at 110 or 150 | course repository, Styrmodul (2026-12-03) | `pwm_to_speed`, `spin_rate_slope` |
+
+What the geometry of 2026-12-12 shows:
+
+- **The corridor puzzle of 2026-11-18 is solved.** The side sensors sit 3 cm
+  in from the body's sides, so corridor width = left + right + 14 cm, not
+  + 20: the readings at Läge A give about 39 cm, inside 38–42.
+- **The fork barely fits when rotating on the spot.** Its corners sweep a
+  radius of 18.9 cm about the centre (the body's corners 14.9 cm): 1 cm to
+  spare in a 40 cm corridor if centred, none in 38 cm, and the firmware holds
+  the robot 2 cm left of the middle (`SM_CENTRE_LEFT_CM`). This fits the fork
+  hitting the wall in the 180s of 2026-11-18. If the robot really turns about
+  the middle between its wheels instead, the numbers shift by about 1 cm.
+- **The robot is probably not all over the finish line when the run ends.**
+  The tape sensor is 24 cm ahead of the rear edge, and the firmware stops
+  `SM_LINE_TO_REAR_MM` (200 mm) after seeing the line, leaving the rear about
+  4 cm short of it, plus the line's width, before roll-out and braking. For
+  the course team, not a change here.
 
 ## Still to measure
 
-In order of importance. Note the battery voltage at every measurement: speed
-depends on it.
+Nothing: since 2026-12-12 every value is measured, derived or estimated
+(`docs/decisions.md`). Battery level is not modelled, and nothing is filmed.
 
-| # | What | How | Feeds |
-|---|---|---|---|
-| A1 | Fork reach from the centre | Ruler, centre to the fork tip and its outer corners | `front_reach`, collisions |
-| A2 | Rear reach from the centre | Ruler, centre to the rearmost point and each wheel's outer corner | `rear_reach`, collisions in turns |
-| A3 | **L1** Position and angle of each IR sensor (rear included), and of the 11 tape detectors; distance from the tape sensor to the rearmost point | Ruler from the centre; check the side sensors' set-back in a corridor against the GUI | Sensor rays, tape model, whether `SM_LINE_TO_REAR_MM` (200 mm) puts the whole robot over the line |
-| A4 | Weight with and without the object; the object's size | Kitchen scale, ruler | Motion with the object (later) |
-| B0 | Reference run, every driving session | PWM 90 over 1 m, 3 times, at the start and end of the session and every 20–30 min | How much the battery changed the speed during a session |
-| B1 | **L1** Speed at more PWM values | Time 1 m (2 m from 150 up) at PWM 30, 35, 40, 60, 90, 120, 150, 170, 200, 255, 3 runs each; find the lowest PWM that moves | Is the speed line straight? Real `pwm_start`; the inner side when steering; 35 is the speed on the goal T, 170 the safe way back |
-| B2 | **L1** Acceleration from standstill | Film a start at PWM 90 and 255 next to a tape measure, position every 0.1 s | `accel_tau` |
-| B3 | Roll-out | Film a stop from PWM 90 and 255, position every 0.05 s | `coast_tau` |
-| B4 | **L1** Pull to one side | Drive 3 m from a straight tape line with equal PWM, measure the offset, PWM 90 and 255 | Straight-line asymmetry |
-| B5 | Battery effect | B1 at PWM 90 and 255 with a nearly flat battery | How much to randomise speed |
-| B6 | Backing | Back 1 m by hand at PWM 110 and 150 (temporary GUI speed), time it, and the sideways offset from a tape line | `reverse_speed_gain`, pull when backing |
-| B7 | Active braking | The GUI cannot brake this way, so film autonomous runs from above: a node met on the way back at 170 (safe) and 255 (demon), and the stop past the finish line; distance from where the brake starts (first open reading, or the line) to standstill | Braking model; the firmware's brake ticks |
-| C1 | Rotation rate on the spot | Time 3 full turns at PWM 100, 145 and 190 (the speeds the firmware turns at), both directions | `track_width_eff` |
-| C2 | Slide in a half turn with the 10 % trim | Tape-cross test again, both directions, with and without the object | `rotation_left_gain` |
-| C3 | **L1** Gyro scale | Turn exactly 5 turns by hand on a tape mark, compare with the gyro | Gyro model |
-| C4 | Autonomous turn accuracy | Real angle after the turn at Läge C (90°) and Läge A (180°) vs the GUI heading | Turn model, validation |
-| D1 | **L1** Turning radius while driving | Drive a full circle left and right by hand (inner side at a third), PWM 90 and 255; measure the diameter and the time per circle | How much a difference between the sides turns the robot; whether the inner side stalls at PWM 30 |
-| D2 | **L1** Smallest PWM difference that turns the robot | Temporary Styrmodul build: left at 90 − X, right at 90, X = 5–40; drive 2 m, measure the sideways offset | The firmware's dead band (`PID_STEER_MIN`, a guess); the level 1 policy's steering |
-| S1 | **L1** Side IR reading vs distance | Each side sensor (and the rear one) against the track's cardboard from 4 to 34 cm in 2 cm steps; lowest and highest GUI value over ~5 s | Sensor curve and noise; where "no wall" begins, around the 25 cm open-side threshold |
-| S1b | **L1** Side IR at an angle | As S1, cardboard turned 0°, 15°, 30°, 45° at 10 and 20 cm | Sensor error when the robot points askew |
-| S2 | **L1** Gyro standing still | Heading every 30 s for 5 min, 3 power-ons | Noise; checks the drift |
-| S3 | Tape sensor at the goal T and the line | How far onto the T before the robot sees it; at which offsets from the middle the ~8 cm start line is still seen | Tape model; how close to the middle the finish needs |
-| T1 | **L1** Track details | Exact corridor width, wall thickness, goal table size and position | Maze geometry |
-| V1 | Validation: manoeuvres | Telemetry log plus video from above: Läge A, B, C at PWM 90 and on the way back at 255 | Milestone 3 |
-| V2 | **L1** Validation: straight corridor | Video from above of a 2 m corridor at PWM 90, 170 and 255 with today's PID; offset from the middle every 20 cm | The zigzag to reproduce (the way back weaved on straights at 170/255, 2026-12-02); the baseline for level 1 |
-| V3 | Validation: whole mazes | Two whole mazes, search and way back, every wall touch noted | Milestone 3 |
-| V4 | Validation: the finish line | The way back over the ~8 cm line at 170 and 255; offset from the middle when crossing, whether the run ended, where the rear stopped | The finish model; whether the line is missed |
+## Estimated instead of measured (2026-12-12)
+
+Decided 2026-12-12 (`docs/decisions.md`): these values stand in for the
+measurement. Each is marked as an estimate in `mazesim/params.py` or here.
+
+| # | Estimate | How |
+|---|---|---|
+| B1 | PWM 170: 0.59 m/s (±3 %). PWM 35 (on the goal T): ~0.10 m/s, could be as low as 0.05 | The speed line. Only the speeds the firmware drives at matter: 35, 90, 170, 255 forward; 110 and 150 backing (B6). 170 lies between the two measured points; 35 is an extrapolation close to where the wheels stop, so it is the uncertain one |
+| B2 | `accel_tau` 0.16 s | Slowing from PWM 255 to 90 under power cost 160 ms × the speed shed (2026-11-18), which is what a first-order lag of 0.16 s gives; speeding up is taken to be the same |
+| B3 | `coast_tau` 0.10 s (range 0.07–0.16): ~3 cm roll-out from PWM 90, ~9 cm from 255 | Between the firmware's 70 ms guess and the 160 ms of slowing under power: coasting, nothing drives the wheels, but the gearboxes brake them less than the motor does |
+| S1 | Reading ≈ true distance; noise σ ≈ 0.15 cm at 10 cm, 0.4 cm at 15 cm, 0.8 cm at 25 cm, growing with the distance squared | Data sheet GP2Y0A41SK0F: output ≈ 12 V·cm / distance (3 V at 4 cm, 0.4 V at 30 cm), so a fixed 15 mV of voltage noise is σ = 0.015 × d² / 12 cm. Sensormodul's moving average lowers it, its linearisation adds an unknown ±1 cm |
+| S1b | No extra error up to ~40° beyond the geometry: the ray-cast gives distance / cos(angle) by itself (+3 % at 15°, +15 % at 30°); beyond ~45° treat the reading as lost | Triangulating IR sensors are insensitive to the surface angle until little light comes back |
+| C3 | Gyro scale 1.00 (±3 %) | One hand-turned 180° read 184.6° (2026-11-18), within reading error |
+| T1 | Corridors 40 ± 2 cm | Track specification 1.0, as `maze.CELL` and the planned random width |
+| S3 | Not needed: the robot sees the line in practice | Observed by the team |
+| B4 | Heading change over 3 m: 9° at PWM 90, 15° at 255; spread between runs ±2–4 cm | From the measured offsets as a constant curve; the spread from the two runs per PWM |
+| B6 | Backing at PWM 110: 0.37 m/s, pull ~2.9°/m; at 150: 0.52 m/s, ~3.4°/m, both to the right | The speed line with `reverse_speed_gain` 1.0 (backing matched forward at 90 and 255); the pull interpolated between 2.6°/m (90) and 4.7°/m (255) backing |
+| C1 | On the spot at PWM 145: 160°/s; at 190: 244°/s, steady | `spin_rate_slope`, `spin_pwm_start`, between and beyond the two measured points |
+| C2 | Slide under 3 cm per half turn; the object changes nothing; `rotation_left_gain` stays 1.0 | One run per case 2026-12-12 |
+| S2 | Drift −2°/min after every power-on; noise below what the GUI shows | One 5 min run 2026-11-19 |
+| A3 | Sensor angles: front 0°, sides ±90°, rear 180°; the 11 tape detectors evenly spaced over 11.2 cm, ~1 cm apart | How they are mounted |
+
+## Dropped (2026-12-12)
+
+| # | Why |
+|---|---|
+| D1, D2 | The robot turns only on the spot (90° and 180°); `track_width_eff` stays a guess |
+| V2, C4, B7, V3 | Not needed for the simulator's purpose now |
+| V1, V4 | Nothing is filmed (decided 2026-12-12) |
+| A4 | The object is not modelled |
+| B0, B5 | The battery is not modelled |
 
 **L1**: needed for level 1, the learned corridor steering. How to do each one
 is in [`PROTOCOL.md`](PROTOCOL.md); empty files to fill in are in
@@ -88,3 +107,8 @@ here.
 | `2026-11-18_opening_stop_offsets.csv` | 2026-11-18, 11-19 | Stop position before right turns at Läge B and C, ruler against a tape mark | Validation; firmware's opening constants |
 | `2026-11-18_dead_end_180.csv` | 2026-11-18 | Side distances, heading and skew before and after the 180 at Läge A | Validation; turn model |
 | `2026-11-19_gyro_drift_standstill.csv` | 2026-11-19 | Heading over 5 min standing still, read off the GUI | `gyro_drift_dps` |
+| `2026-12-12_A1_A2_A3_geometry.csv` | 2026-12-12 | Body corners, fork, IR sensors and tape sensor from the centre, ruler | `width`, `front_reach`, `rear_reach`, `length_with_fork`, sensor positions |
+| `2026-12-12_speed_3m.csv` | 2026-12-12 | 3 m forward at PWM 90 and 255, flying start, one run each | Check of the speed line |
+| `2026-12-12_B4_straight_pull.csv` | 2026-12-12 | Offset after 3 m forward from a tape line, equal PWM, 2 runs per PWM | Straight-line pull |
+| `2026-12-12_B6_backing.csv` | 2026-12-12 | Offset after 3 m backing at PWM 90 and 255; time the same as forward | `reverse_speed_gain`, pull when backing |
+| `2026-12-12_C1_C2_half_turns.csv` | 2026-12-12 | Time and sideways slide of a half turn on the spot at PWM 100 and 255, with the trim | `spin_rate_slope`, `spin_pwm_start`, `rotation_left_gain` |

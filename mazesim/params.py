@@ -11,32 +11,44 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class RobotParams:
     # --- Geometry, from the chassis centre (where the side sensors sit) ---
-    width: float = 0.20               # measured 2026-11-18 (team)
-    length_with_fork: float = 0.265   # measured 2026-11-18, rear to fork tip
-    front_sensor_ahead: float = 0.10  # measured 2026-11-18
-    front_reach: float = 0.165        # derived: 0.265 - rear reach; guess until A1
-    rear_reach: float = 0.10          # guess: measure A2. Matters since 2026-12-03: the
-                                      # robot backs out of the goal's dead end in every profile
+    # The body is 20 x 20 cm with the wheels inside; the centre is 1 cm behind
+    # its middle, so the body runs from 11 cm ahead to 9 cm behind it.
+    width: float = 0.20               # measured 2026-11-18 (team), 2026-12-12
+    length_with_fork: float = 0.275   # measured 2026-12-12: 20 cm body + 7.5 cm fork
+                                      # (26.5 cm on 2026-11-18)
+    front_sensor_ahead: float = 0.10  # measured 2026-11-18, 2026-12-12: 1 cm in from the front
+    front_reach: float = 0.185        # measured 2026-12-12: fork tip; the fork is 8 cm wide
+    rear_reach: float = 0.09          # measured 2026-12-12: the body's rear edge
 
     # --- Driving: speed = slope * (pwm - pwm_start), measured 2026-11-17 ---
     # PWM 90: 1 m in 3.35 s (0.298 m/s); PWM 255: 2 m in 2.21 s (0.905 m/s).
     speed_slope: float = 0.00368      # m/s per PWM step, derived from the two
     pwm_start: float = 9.0            # derived: the line meets zero speed here
-    accel_tau: float = 0.15           # guess: measure B2 (start from standstill)
-    coast_tau: float = 0.07           # guess: the firmware's own guess, ~2 cm roll-out at
-                                      # 0.3 m/s (SM_OPENING_ROLLOUT_MS); measure B3
+    accel_tau: float = 0.16           # estimate 2026-12-12: slowing from 255 to 90 under
+                                      # power cost 160 ms x the speed shed (2026-11-18), the
+                                      # lag of a 0.16 s first-order step; B2 not measured
+    coast_tau: float = 0.10           # estimate 2026-12-12: between the firmware's 70 ms
+                                      # (SM_OPENING_ROLLOUT_MS) and 0.16 s; B3 not measured
     # Backing (both sides backward): the firmware backs out of the goal's dead
     # end at PWM 110 (safe) and 150 (demon, super demon), and brakes actively
     # by running backwards (PWM 150 at nodes, 255 at the finish line).
-    reverse_speed_gain: float = 1.0   # guess: backward speed / forward speed at the same
-                                      # PWM; 1.0 assumes the forward line; measure B6
+    reverse_speed_gain: float = 1.0   # measured 2026-12-12: backing 3 m took the same time
+                                      # as forward at PWM 90 and 255; 110 and 150 not measured
 
     # --- Rotating on the spot ---
-    track_width_eff: float = 0.30     # guess: skid steering turns slower than the wheel
-                                      # base suggests; measure C1 (time for 360 degrees)
+    track_width_eff: float = 0.30     # guess: turning while driving (both sides the same
+                                      # way); measure D1. On the spot uses spin_rate_* below
+    # Turn rate on the spot (one side forward, the other back), its own line
+    # because the wheels skid: a half turn took 2.7 s at PWM 100 and 0.64 s
+    # at PWM 255 (2026-12-12, start and stop included). Fitted so that a
+    # simulated half turn from standstill, with accel_tau, takes 2.68 s and
+    # 0.68 s; steady 76 and 365 deg/s. No single track_width_eff fits both.
+    spin_rate_slope: float = 0.0326   # derived 2026-12-12: rad/s per PWM step
+    spin_pwm_start: float = 59.5      # derived 2026-12-12: no turn on the spot below this
     # The left side gets further than the right while skidding: the robot slid
     # ~5 cm to its right in any half turn (floor-cross test 2026-11-19, before
-    # the 10 % trim). Fitted in milestone 3; 1.0 means no slide.
+    # the 10 % trim); with the trim 0.2-3 cm (2026-12-12, one run per case).
+    # Fitted in milestone 3; 1.0 means no slide.
     rotation_left_gain: float = 1.0
 
     # --- Sensors ---
@@ -47,18 +59,18 @@ class RobotParams:
     ir_short_range: tuple = (0.04, 0.27)   # Sensormodul's table: GP2Y0A41SK0F, 27 cm is
                                            # where its signal stays clear of the noise
     ir_long_range: tuple = (0.20, 1.50)    # data sheet: GP2Y0A02YK0F, front-right
-    rear_sensor_behind: float = 0.10  # guess: the rear IR sensor (fitted 2026-11-27, ADC7,
-                                      # telemetry byte 6) at the rear edge; measure A3.
-                                      # Nothing in the firmware decides from it yet
+    rear_sensor_behind: float = 0.08  # measured 2026-12-12: the rear IR sensor (fitted
+                                      # 2026-11-27, ADC7, telemetry byte 6), 1 cm in from the
+                                      # rear edge. Nothing in the firmware decides from it yet
     sensor_lag: float = 0.15          # estimate set 2026-11-17, never measured on its own
     gyro_drift_dps: float = -2.0 / 60  # measured 2026-11-19: -2 degrees a minute
     # Tape sensor: 11 detectors under the front. A goal or the line is reported
     # when at least 5 detectors see tape (Sensormodul TAPE_GOAL_DETECTORS_MIN),
     # so on the 8 cm finish line the robot must be within about +-3 cm of it.
     tape_detectors: int = 11          # course's Reflexsensormodul
-    tape_sensor_width: float = 0.11   # track specification 1.0 [2.6]: "about 11 cm"; measure A3
-    tape_sensor_ahead: float = 0.10   # guess: under the front; measure A3. The firmware's
-                                      # SM_LINE_TO_REAR_MM (200 mm) assumes it
+    tape_sensor_width: float = 0.112  # measured 2026-12-12
+    tape_sensor_ahead: float = 0.15   # measured 2026-12-12: 4 cm ahead of the body, 24 cm
+                                      # ahead of the rear edge
 
     # --- Firmware timing ---
     tick: float = 0.025               # Styrmodul's 40 Hz step

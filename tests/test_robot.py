@@ -50,6 +50,21 @@ class TestRobot(unittest.TestCase):
         self.assertGreater(s.theta, 0.5)                   # turned left
         self.assertLess(math.hypot(s.x, s.y), 1e-9)
 
+    def test_half_turn_takes_the_measured_time(self):
+        # Measured 2026-12-12 from standstill: 2.7 s at PWM 100, 0.64 s at PWM 255.
+        for pwm, measured_s in ((100, 2.7), (255, 0.64)):
+            s, t = RobotState(), 0.0
+            while s.theta < math.pi:
+                s = robot.step(s, pwm, BACKWARD, pwm, FORWARD, G05.tick)
+                t += G05.tick
+            self.assertAlmostEqual(t, measured_s, delta=0.05)
+        s = run(RobotState(), (100, FORWARD, 100, BACKWARD), 2.0)
+        self.assertLess(s.theta, -1.0)                     # turned right
+
+    def test_no_rotation_on_the_spot_below_the_start_pwm(self):
+        s = run(RobotState(), (45, BACKWARD, 45, FORWARD), 2.0)
+        self.assertEqual(s.theta, 0.0)
+
     def test_rotation_asymmetry_makes_it_slide(self):
         p = replace(G05, rotation_left_gain=1.2)
         s = run(RobotState(), (100, BACKWARD, 100, FORWARD), 1.0, p)
