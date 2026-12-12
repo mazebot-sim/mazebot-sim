@@ -44,7 +44,7 @@ from typing import ClassVar
 import gymnasium as gym
 import numpy as np
 
-from experiments.batch import COLS, ROWS, TRAIN_SEED_START
+from experiments.batch import COLS, ROWS, TRAIN_SEED_START, draw_size, parse_sizes
 from mazesim import firmware as fw
 from mazesim import maze as mz
 from mazesim import sim
@@ -90,16 +90,20 @@ class MazeEnv(gym.Env):
     metadata: ClassVar[dict] = {"render_modes": []}
 
     def __init__(self, profiles=("safe", "demon"), p: RobotParams = G05,
-                 cols: int = COLS, rows: int = ROWS, max_attempt: float = sim.MAX_ATTEMPT):
+                 cols: int = COLS, rows: int = ROWS, max_attempt: float = sim.MAX_ATTEMPT,
+                 sizes: str | None = None):
+        """sizes: e.g. '4x4-7x9', each episode its maze's size drawn in the
+        range (experiments/batch.py parse_sizes()); None: always cols x rows."""
         self.profiles = [PROFILES[name] for name in profiles]
         self.p, self.cols, self.rows, self.max_attempt = p, cols, rows, max_attempt
+        self.sizes = parse_sizes(sizes) if sizes else (cols, rows, cols, rows)
         self.action_space = gym.spaces.Box(-1.0, 1.0, shape=(2,), dtype=np.float32)
         self.observation_space = gym.spaces.Box(-NO_WALL, NO_WALL, shape=(OBS_SIZE,), dtype=np.float32)
         self._steps = None
 
     def reset(self, *, seed=None, options=None):
-        """options: maze_seed and profile ("safe" or "demon") to choose
-        instead of drawing them, e.g. to evaluate on maze seeds 1..100."""
+        """options: maze_seed, profile ("safe" or "demon"), cols and rows to
+        choose instead of drawing them, e.g. to evaluate on maze seeds 1..100."""
         super().reset(seed=seed)
         options = options or {}
         self.close()
@@ -108,7 +112,10 @@ class MazeEnv(gym.Env):
                                              TRAIN_SEED_START + self.np_random.integers(TRAIN_SEEDS)))
             self.profile = (PROFILES[options["profile"]] if "profile" in options
                             else self.profiles[self.np_random.integers(len(self.profiles))])
-            maze = mz.generate(self.cols, self.rows, seed=self.maze_seed)
+            c0, r0, c1, r1 = self.sizes                # a fixed size draws nothing: as before
+            cols, rows = draw_size(self.np_random, self.sizes) if (c0, r0) != (c1, r1) else (c0, r0)
+            self.maze_size = options.get("cols", cols), options.get("rows", rows)
+            maze = mz.generate(*self.maze_size, seed=self.maze_seed)
             self._steps = sim.attempt(maze, self.maze_seed, self.profile, p=self.p,
                                       max_attempt=self.max_attempt, ask=True)
             try:
@@ -161,7 +168,7 @@ class MazeEnv(gym.Env):
         return np.zeros(OBS_SIZE, dtype=np.float32), reward, True, False, info
 
     def _info(self) -> dict:
-        return {"maze_seed": self.maze_seed, "profile": self.profile}
+        return {"maze_seed": self.maze_seed, "profile": self.profile, "size": self.maze_size}
 
     def _obs(self, d: sim.Decision) -> np.ndarray:
         return observe(d)
