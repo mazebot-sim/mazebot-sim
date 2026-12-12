@@ -6,7 +6,9 @@
     uv run python -m rl.train --resume runs/ppo1 --steps 5000000 # or further
 
 One environment per core, each on random training mazes (seed 100 000 and
-up, never the evaluation mazes 1..100). A line in the terminal shows how far
+up, never the evaluation mazes 1..100), each attempt its maze's size drawn
+in --sizes (default 4x4-7x9: the reference's size up to the largest maze
+the team can build). A line in the terminal shows how far
 it has come, the share of the latest episodes that finished and their mean
 score (the reference's numbers), and the time left. Writes to runs/<name>/:
     config.json             how it was trained: the settings, the code's
@@ -54,6 +56,7 @@ from stable_baselines3.common.logger import CSVOutputFormat, Logger
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor, VecNormalize
 
 from experiments import runfile, test_track
+from experiments.batch import MIXED_SIZES, parse_sizes
 from mazesim import firmware as fw
 from mazesim import sim
 from rl.env import Driver, MazeEnv
@@ -180,9 +183,9 @@ def save_test_track(model, name: str, profiles, table: str, out: str = test_trac
     track_rows(table, rows)
 
 
-def make_env(rank: int, profiles):
+def make_env(rank: int, profiles, sizes: str):
     def build():
-        env = MazeEnv(profiles=profiles)
+        env = MazeEnv(profiles=profiles, sizes=sizes)
         env.reset(seed=rank)
         return env
     return build
@@ -222,6 +225,8 @@ def main(argv=None):
     ap.add_argument("--steps", type=int, default=None, help="policy steps in all (default 2 000 000)")
     ap.add_argument("--envs", type=int, default=os.cpu_count(), help="environments, one per process")
     ap.add_argument("--profiles", default="safe,demon", help="comma-separated: safe, demon")
+    ap.add_argument("--sizes", default=MIXED_SIZES,
+                    help="maze sizes drawn per attempt, smallest-largest cols x rows")
     ap.add_argument("--name", default="ppo", help="output: runs/<name>/")
     ap.add_argument("--save-every", type=int, default=250_000, help="steps between checkpoints")
     ap.add_argument("--seed", type=int, default=0)
@@ -241,7 +246,9 @@ def main(argv=None):
         out = os.path.join("runs", args.name)
         if os.path.exists(os.path.join(out, "config.json")):
             raise SystemExit(f"{out} exists: --resume {out}, or another --name")
+        parse_sizes(args.sizes)                     # a bad range fails here, not in the workers
         settings = {"steps": args.steps or 2_000_000, "profiles": args.profiles.split(","),
+                    "sizes": args.sizes,
                     "save_every": args.save_every, "seed": args.seed, "gamma": GAMMA,
                     "n_steps": N_STEPS, "batch_size": BATCH_SIZE, "net_arch": NET_ARCH}
         config = {"settings": settings, "sessions": []}
@@ -260,9 +267,10 @@ def main(argv=None):
     save_config()
 
     profiles = tuple(settings["profiles"])
+    sizes = settings.get("sizes", "4x4-4x4")      # runs from before sizes were drawn: 4 x 4
     seed = settings["seed"]
     # Each session its own environment seeds: a resumed run draws other mazes.
-    envs = SubprocVecEnv([make_env(seed * 1000 + done + i, profiles) for i in range(args.envs)])
+    envs = SubprocVecEnv([make_env(seed * 1000 + done + i, profiles, sizes) for i in range(args.envs)])
     envs = VecMonitor(envs)
     if args.resume:
         envs = VecNormalize.load(norm, envs) if norm else VecNormalize(envs, norm_obs=False, gamma=GAMMA)

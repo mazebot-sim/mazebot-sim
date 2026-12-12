@@ -135,6 +135,9 @@ score is set against the firmware's own on the same mazes.
 - [x] Reward: minus the time on the way back, minus 5 s per wall touch over
       the whole attempt, a large penalty for getting stuck, stopping or
       passing 10 minutes
+- [x] Mixed maze sizes: training draws 4x4 to 7x9 per attempt, and a
+      mixed-size evaluation set with the firmware's reference
+      (`experiments/batch.py --sizes`, `docs/reference.md`)
 - [ ] Randomise the guessed parameters while training (sensor noise and
       lag, acceleration, pull, corridor width)
 - [x] Training script (`rl/train.py`, PPO on all cores) and evaluation on

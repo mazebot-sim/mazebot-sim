@@ -118,6 +118,22 @@ class MazeEnvTest(unittest.TestCase):
             np.testing.assert_array_equal(a, b)
 
 
+    def test_each_episode_draws_its_size(self):
+        env = rl_env.MazeEnv(sizes="4x4-7x9")
+        seen = set()
+        for seed in range(12):
+            _, info = env.reset(seed=seed)
+            c, r = info["size"]
+            self.assertTrue(4 <= c <= 7 and 4 <= r <= 9)
+            seen.add(info["size"])
+        self.assertGreater(len(seen), 3)
+        _, info = env.reset(options={"maze_seed": 1, "profile": "safe", "cols": 7, "rows": 9})
+        self.assertEqual(info["size"], (7, 9))
+        env.close()
+        fixed = rl_env.MazeEnv()                                  # default: always 4 x 4
+        self.assertEqual(fixed.reset(seed=3)[1]["size"], (4, 4))
+        fixed.close()
+
     def test_same_seed_same_episode(self):
         def episode():
             env = rl_env.MazeEnv()

@@ -67,6 +67,7 @@ all cores; the score is in [`docs/reference.md`](docs/reference.md)):
 
 ```
 uv run python -m experiments.batch
+uv run python -m experiments.batch --sizes 4x4-7x9   # mixed sizes, up to the largest maze
 ```
 
 Watch one run (needs `uv sync --extra viz`; space pauses, the right arrow

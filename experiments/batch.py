@@ -5,6 +5,7 @@ the share finished, the competition score and the wall touches.
     uv run python -m experiments.batch                     # the reference set
     uv run python -m experiments.batch --mazes 20 --profiles demon
     uv run python -m experiments.batch --policy runs/ppo/model.zip --profiles safe,demon
+    uv run python -m experiments.batch --sizes 4x4-7x9     # the mixed-size set
 
 With --policy a trained model (rl/) drives the corridors, on the same mazes
 and seeds, so its table sets straight against the firmware's own
@@ -13,7 +14,9 @@ and seeds, so its table sets straight against the firmware's own
 network in C (rl/export.py, firmware/policy/policy.c).
 
 Maze seeds 1..N are the evaluation set: the reference score and every
-comparison use them. Training (milestone 4) draws its mazes from
+comparison use them. They are 4 x 4, or with --sizes each seed draws its
+own size in the range from the seed alone (size_for()), so the mixed-size
+set is the same for everyone too. Training (milestone 4) draws its mazes from
 TRAIN_SEED_START upwards, so a policy is always evaluated on mazes it has
 not seen.
 """
@@ -22,6 +25,7 @@ from __future__ import annotations
 import argparse
 import csv
 import os
+import random
 import statistics
 import time
 from collections import Counter
@@ -36,8 +40,32 @@ PROFILES = {"safe": fw.PROFILE_SAFE, "demon": fw.PROFILE_DEMON, "super": fw.PROF
 REFERENCE_MAZES = 100                 # evaluation set: maze seeds 1..100
 TRAIN_SEED_START = 100_000            # training mazes, never evaluated on
 COLS, ROWS = 4, 4
+MIXED_SIZES = "4x4-7x9"               # training and the mixed-size set: up to the largest buildable maze
 FIELDS = ["profile", "maze_seed", "cols", "rows", "outcome", "score", "timed", "search_time",
           "time", "touches_search", "touches_return"]
+
+
+def parse_sizes(text: str) -> tuple[int, int, int, int]:
+    """'4x4-7x9' -> (4, 4, 7, 9): the smallest and largest cols x rows."""
+    small, large = text.split("-")
+    (c0, r0), (c1, r1) = ((int(v) for v in part.split("x")) for part in (small, large))
+    if not (2 <= c0 <= c1 and 2 <= r0 <= r1):
+        raise ValueError(f"sizes {text!r}: give smallest-largest, e.g. 4x4-7x9")
+    return c0, r0, c1, r1
+
+
+def draw_size(rng, sizes) -> tuple[int, int]:
+    """cols and rows drawn evenly in the range; rng has randint() (random.Random)
+    or integers() (numpy's Generator)."""
+    c0, r0, c1, r1 = sizes
+    if hasattr(rng, "integers"):
+        return int(rng.integers(c0, c1 + 1)), int(rng.integers(r0, r1 + 1))
+    return rng.randint(c0, c1), rng.randint(r0, r1)
+
+
+def size_for(maze_seed: int, sizes) -> tuple[int, int]:
+    """An evaluation maze's size, from its seed alone."""
+    return draw_size(random.Random(f"size {maze_seed}"), sizes)
 
 
 @dataclass(frozen=True)
@@ -133,6 +161,8 @@ def main(argv=None):
     ap.add_argument("--profiles", default="safe,demon,super", help="comma-separated: safe, demon, super")
     ap.add_argument("--cols", type=int, default=COLS)
     ap.add_argument("--rows", type=int, default=ROWS)
+    ap.add_argument("--sizes", help=f"each maze its own size in a range, e.g. {MIXED_SIZES}; "
+                    "in place of --cols and --rows")
     ap.add_argument("--workers", type=int, default=None)
     ap.add_argument("--name", default=None, help="output: runs/batch_<name>.csv")
     ap.add_argument("--policy", default=None,
@@ -145,7 +175,8 @@ def main(argv=None):
         ap.error("a policy drives safe and demon only (rl/env.py)")
     if args.c and not args.policy:
         ap.error("--c needs --policy")
-    jobs = [Job(p, s, args.cols, args.rows, args.policy, args.c)
+    sizes = parse_sizes(args.sizes) if args.sizes else None
+    jobs = [Job(p, s, *(size_for(s, sizes) if sizes else (args.cols, args.rows)), args.policy, args.c)
             for p in profiles for s in range(1, args.mazes + 1)]
     start = time.time()
     rows = run_batch(jobs, args.workers)
