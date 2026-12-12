@@ -1,6 +1,8 @@
 # mazebot-sim
 
-<img src="docs/images/robot.png" alt="The robot" width="360">
+<p align="center">
+  <img src="docs/images/robot.png" alt="The robot" width="360">
+</p>
 
 A 2D simulator for a small autonomous maze robot, built to test, tune and
 eventually train its controller off the robot, and to check the result back on
