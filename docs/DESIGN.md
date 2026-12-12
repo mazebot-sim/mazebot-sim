@@ -49,7 +49,14 @@ the goal's dead end in every profile (since 2026-12-03). Collision
 (`mazesim/walls.py`, exists): the robot's outline, two rectangles from
 `params.py` (the body and the fork), against the wall segments.
 
-### Sensor physics (`mazesim/sensors.py`)
+### Sensor physics (`mazesim/sensors.py`, exists in centimetres)
+
+Until the firmware is in the loop, `sensors.py` gives what Sensormodul
+reports instead (decisions.md 2026-12-12): each IR distance in metres or
+"no wall", from a ray, with noise growing with the distance squared, each
+sensor measuring at its own period and reported `sensor_lag` late; and the
+heading since the start, with the gyro's drift, scale error and noise. The
+ADC layer below is what the firmware will need.
 
 The simulator produces what the sensor board's ADC and gyro would read, not
 finished centimetres, so Sensormodul's real filtering and linearisation run

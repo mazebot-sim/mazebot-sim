@@ -72,8 +72,25 @@ class RobotParams:
     rear_sensor_behind: float = 0.08  # measured 2026-12-12: the rear IR sensor (fitted
                                       # 2026-11-27, ADC7, telemetry byte 6), 1 cm in from the
                                       # rear edge. Nothing in the firmware decides from it yet
+    side_sensor_out: float = 0.07     # measured 2026-12-12: the side sensors' faces, 3 cm in
+                                      # from the body's sides, level with the centre
+    front_sensors_apart: float = 0.07  # measured 2026-12-12: centre to centre, symmetric
+    # All five point straight out (ahead, left, right, back): guess, the angles
+    # were not measured (A3).
+    ir_short_period: float = 0.016    # data sheet GP2Y0A41SK0F: one measurement per ~16 ms
+    ir_long_period: float = 0.038     # data sheet GP2Y0A02YK0F: ~38 ms
+    # Noise: the output voltage is about k / distance, so a fixed voltage noise
+    # gives a distance noise of ir_noise_v * d^2 / k, growing with the square of
+    # the distance (0.13 cm at 10 cm, 0.8 cm at 25 cm for the short sensor).
+    ir_noise_v: float = 0.015         # guess: ADC and supply noise in volts, before
+                                      # Sensormodul's moving average; measure S1
+    ir_short_k: float = 0.12          # data sheet GP2Y0A41SK0F: ~3 V at 4 cm, 0.4 V at 30 cm
+    ir_long_k: float = 0.55           # data sheet GP2Y0A02YK0F: ~2.5 V at 20 cm, 0.4 V at 150 cm
     sensor_lag: float = 0.15          # estimate set 2026-11-17, never measured on its own
     gyro_drift_dps: float = -2.0 / 60  # measured 2026-11-19: -2 degrees a minute
+    gyro_scale: float = 1.0           # estimate: a hand-turned 180 read 184.6 (2026-11-18),
+                                      # within reading error, so +-3 %; measure C3
+    gyro_noise_deg: float = 0.1       # guess: below what the GUI shows (S2, 2026-11-19)
     # Tape sensor: 11 detectors under the front. A goal or the line is reported
     # when at least 5 detectors see tape (Sensormodul TAPE_GOAL_DETECTORS_MIN),
     # so on the 8 cm finish line the robot must be within about +-3 cm of it.
