@@ -222,11 +222,17 @@ traces; `--save run.mp4` writes a video instead.
   corridor, the policy sets both sides' PWM every 25 ms instead, searching
   and on the way back, and it chooses how far to back out of the goal's dead
   end; the firmware keeps the navigation, stopping and rotating at nodes,
-  and the pick-up. The firmware's distance estimates use the motor output
-  of the step before, so they follow the policy's PWM. Reward: the
-  competition score, the timed way back plus 5 s per wall touch over the
-  whole attempt. Its score is set against the firmware's own driving on the
-  same mazes. Stable-Baselines3 (PPO) on the CPU. (Decided 2026-12-12;
+  and the pick-up. The policy drives only where the PID would: in
+  `CORRIDOR_PID` with both walls, forward, before the firmware slows or
+  brakes for an opening, a wall or the finish (`firmware/sim_api.c`,
+  `ctrl_step_policy()`). The firmware's distance estimates count from its
+  motor commands, so the distances it counted at the end of a policy step
+  are redone with the policy's PWM, as on a robot that runs the policy.
+  `sim.attempt()` is `sim.run()` as a generator, so the environment can
+  hand each step's PWM in. Reward: the competition score, the timed way
+  back plus 5 s per wall touch over the whole attempt, with a small weight
+  on the search time and a fixed penalty for not finishing (`rl/env.py`).
+  Its score is set against the firmware's own driving on the same mazes. Stable-Baselines3 (PPO) on the CPU. (Decided 2026-12-12;
   before, the policy replaced only the PID.)
 
 ## Layout

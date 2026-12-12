@@ -1,0 +1,158 @@
+"""A Gymnasium environment: one episode is one competition attempt, with the
+robot's real firmware in the loop and a policy driving its corridors.
+
+The firmware runs the attempt as on the robot: it searches, stops and
+rotates at nodes, picks the object up, backs out and drives the route back.
+Wherever it would drive a corridor with its PID (both walls, forward, not
+yet slowing for an opening or braking), it asks the policy instead, every
+25 ms Styrmodul step (firmware/sim_api.c). Each such step is one step here.
+
+Action, two numbers in [-1, 1], bounded so the policy can only steer:
+    speed   the mean PWM, from PWM_FLOOR (-1) to 255 (+1)
+    steer   half the difference between the sides, up to the PID's own
+            limit (PID_OUTPUT_LIMIT); positive steers left, as the PID's u
+Both sides stay forward and between PWM_FLOOR and 255.
+
+Observation (OBS_SIZE floats), only what the robot itself knows:
+    0-3     left, right, front, rear distance, metres (NO_WALL: nothing in range)
+    4-6     left, right, front at the previous policy step
+    7       heading error against the corridor's heading, in units of 90°, at most ±2
+    8-9     the latest left and right PWM / 255
+    10      on the way back
+    11-15   the next move on the route back: straight, right, back, left, none
+    16      run profile demon (else safe)
+
+Reward, the competition's score with the sign turned (docs/decisions.md):
+minus the timed way back in seconds, minus 5 for every wall touch over the
+whole attempt, minus SEARCH_TIME_WEIGHT per second of search, and minus
+FAIL_PENALTY when the attempt does not finish. A finished episode's reward
+is then -(score + SEARCH_TIME_WEIGHT * search time), the search counted
+from the first policy step (reset()'s info["t"]).
+"""
+from __future__ import annotations
+
+from typing import ClassVar
+
+import gymnasium as gym
+import numpy as np
+
+from experiments.batch import COLS, ROWS, TRAIN_SEED_START
+from mazesim import firmware as fw
+from mazesim import maze as mz
+from mazesim import sim
+from mazesim.params import G05, RobotParams
+
+PWM_FLOOR = 30                # guess: well above pwm_start (9), the tracks surely move
+PWM_MAX = 255
+PID_OUTPUT_LIMIT = 127        # styrmodul/pid.h: the PID's largest steering, PWM steps
+SEARCH_TIME_WEIGHT = 0.05     # per second of search: not scored, only kept from crawling
+FAIL_PENALTY = 100.0          # an attempt that does not finish, worse than any finished score
+TRAIN_SEEDS = 10_000_000      # training mazes: TRAIN_SEED_START + 0..TRAIN_SEEDS-1
+NO_WALL = 2.0                 # m: the observation for "nothing in range"
+OBS_SIZE = 17
+PROFILES = {"safe": fw.PROFILE_SAFE, "demon": fw.PROFILE_DEMON}
+
+
+def to_pwm(action) -> tuple[int, int]:
+    """The action as left and right PWM, both forward."""
+    speed, steer = (float(np.clip(a, -1.0, 1.0)) for a in action)
+    base = PWM_FLOOR + (speed + 1.0) / 2.0 * (PWM_MAX - PWM_FLOOR)
+    u = steer * PID_OUTPUT_LIMIT
+    left = min(PWM_MAX, max(PWM_FLOOR, round(base - u)))
+    right = min(PWM_MAX, max(PWM_FLOOR, round(base + u)))
+    return left, right
+
+
+def _metres(cm: int) -> float:
+    return NO_WALL if cm == fw.DIST_NONE else cm / 100.0
+
+
+class MazeEnv(gym.Env):
+    """One competition attempt per episode, on a random training maze."""
+
+    metadata: ClassVar[dict] = {"render_modes": []}
+
+    def __init__(self, profiles=("safe", "demon"), p: RobotParams = G05,
+                 cols: int = COLS, rows: int = ROWS, max_attempt: float = sim.MAX_ATTEMPT):
+        self.profiles = [PROFILES[name] for name in profiles]
+        self.p, self.cols, self.rows, self.max_attempt = p, cols, rows, max_attempt
+        self.action_space = gym.spaces.Box(-1.0, 1.0, shape=(2,), dtype=np.float32)
+        self.observation_space = gym.spaces.Box(-NO_WALL, NO_WALL, shape=(OBS_SIZE,), dtype=np.float32)
+        self._steps = None
+
+    def reset(self, *, seed=None, options=None):
+        """options: maze_seed and profile ("safe" or "demon") to choose
+        instead of drawing them, e.g. to evaluate on maze seeds 1..100."""
+        super().reset(seed=seed)
+        options = options or {}
+        self.close()
+        while True:
+            self.maze_seed = int(options.get("maze_seed",
+                                             TRAIN_SEED_START + self.np_random.integers(TRAIN_SEEDS)))
+            self.profile = (PROFILES[options["profile"]] if "profile" in options
+                            else self.profiles[self.np_random.integers(len(self.profiles))])
+            maze = mz.generate(self.cols, self.rows, seed=self.maze_seed)
+            self._steps = sim.attempt(maze, self.maze_seed, self.profile, p=self.p,
+                                      max_attempt=self.max_attempt, ask=True)
+            try:
+                decision = next(self._steps)
+                break
+            except StopIteration:
+                # Over without a single corridor step: nothing to learn here.
+                if "maze_seed" in options:
+                    raise RuntimeError(f"maze {self.maze_seed}: no corridor for the policy") from None
+        self._prev = self._decision = decision
+        info = self._info()
+        info["t"] = decision.t       # the search before the first policy step is not in any reward
+        return self._obs(decision), info
+
+    def step(self, action):
+        prev = self._decision
+        try:
+            decision = self._steps.send(to_pwm(action))
+        except StopIteration as done:
+            self._steps = None
+            return self._end(prev, done.value)
+        reward = self._reward(prev, decision.t, decision.touches, decision.t_lift)
+        self._prev, self._decision = prev, decision      # _obs() reads both
+        return self._obs(decision), reward, False, False, self._info()
+
+    def close(self):
+        if self._steps is not None:
+            self._steps.close()
+            self._steps = None
+
+    def _reward(self, prev: sim.Decision, t: float, touches: int, t_lift: float | None) -> float:
+        """From the policy step prev until time t."""
+        r = -sim.TOUCH_PENALTY * (touches - prev.touches)
+        lift = t_lift if t_lift is not None else t
+        r -= SEARCH_TIME_WEIGHT * max(0.0, min(t, lift) - prev.t)    # searching
+        r -= max(0.0, t - max(prev.t, lift))                         # the timed way back
+        return r
+
+    def _end(self, prev: sim.Decision, result: sim.RunResult):
+        t_end = sim.START_AT + result.time
+        t_lift = sim.START_AT + result.search_time if result.search_time is not None else None
+        reward = self._reward(prev, t_end, result.touches_search + result.touches_return, t_lift)
+        if result.outcome != sim.FINISHED:
+            reward -= FAIL_PENALTY
+        info = self._info()
+        info.update(outcome=result.outcome, score=result.score, timed=result.timed,
+                    search_time=result.search_time, touches_search=result.touches_search,
+                    touches_return=result.touches_return)
+        return np.zeros(OBS_SIZE, dtype=np.float32), reward, True, False, info
+
+    def _info(self) -> dict:
+        return {"maze_seed": self.maze_seed, "profile": self.profile}
+
+    def _obs(self, d: sim.Decision) -> np.ndarray:
+        tel, prev = d.telemetry, self._prev.telemetry
+        o = np.zeros(OBS_SIZE, dtype=np.float32)
+        o[0:4] = [_metres(tel.left), _metres(tel.right), _metres(tel.front), _metres(tel.rear)]
+        o[4:7] = [_metres(prev.left), _metres(prev.right), _metres(prev.front)]
+        o[7] = np.clip(d.obs.heading_err / 900.0, -NO_WALL, NO_WALL)
+        o[8:10] = [d.obs.left_pwm / PWM_MAX, d.obs.right_pwm / PWM_MAX]
+        o[10] = d.obs.returning
+        o[11 + (d.obs.next_move if d.obs.next_move >= 0 else 4)] = 1.0
+        o[16] = self.profile == fw.PROFILE_DEMON
+        return o
