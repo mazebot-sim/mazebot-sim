@@ -60,6 +60,13 @@ Drive the robot through a random maze and draw it (an SVG in `runs/`):
 uv run python -m experiments.drive_path --cols 6 --rows 4 --seed 3
 ```
 
+Run the real firmware through 100 mazes in each run profile (about 20 s on
+all cores; the score is in [`docs/reference.md`](docs/reference.md)):
+
+```
+uv run python -m experiments.batch
+```
+
 CI on GitHub runs the same checks, plus a coverage report, on every push to
 `main` and every pull request.
 

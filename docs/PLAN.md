@@ -95,8 +95,8 @@ project's firmware is finished and copied into `firmware/vendor/`
       whole robot is past the finish line), wall touches over the whole
       attempt, the score (timed time + 5 s per touch), finished or why not
       (stuck, 10 minutes, the firmware stopped)
-- [ ] Reference score: the firmware as it is, in each run profile (safe,
-      demon, super demon), over a fixed set of mazes
+- [x] Reference score: the firmware as it is, in each run profile (safe,
+      demon, super demon), over a fixed set of mazes (`docs/reference.md`)
 - [x] IR reading lost when the wall is more than ~45° askew (S1b estimate)
 - [x] Firmware bugs the simulator finds go in `firmware/patches/` until
       fixed in the course repository: the way back after backing out of
@@ -109,8 +109,8 @@ project's firmware is finished and copied into `firmware/vendor/`
 Done when: one command runs N random mazes on all cores and prints the share
 finished, the score and the wall touches.
 
-- [ ] Batch runner: the same mazes and seeds for every comparison, one
-      process per core, results to `runs/`
+- [x] Batch runner: the same mazes and seeds for every comparison, one
+      process per core, results to `runs/` (`experiments/batch.py`)
 
 ### 4. Learned driving
 
@@ -122,7 +122,11 @@ score is set against the firmware's own on the same mazes.
 - [ ] The policy sets both sides' PWM every 25 ms while the firmware drives
       a corridor (`CORRIDOR_PID`, up to where it slows for a node), searching
       and on the way back. The firmware keeps the rest: which way to go,
-      stopping at nodes, rotating on the spot, the pick-up
+      stopping at nodes, rotating on the spot, the pick-up. The action is
+      bounded so the policy can only steer, never turn or rotate itself:
+      both sides forward, PWM between a floor where the tracks still move
+      and 255, and a limited difference between the sides. Every turn stays
+      the firmware's 90° or 180° on the spot
 - [ ] The policy decides how far to back out of the goal's dead end before
       rotating (`BACK_TO_NODE`)
 - [ ] Observations: the IR distances, the heading, the speed, which part of
