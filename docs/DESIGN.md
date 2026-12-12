@@ -231,8 +231,12 @@ traces; `--save run.mp4` writes a video instead.
   `sim.attempt()` is `sim.run()` as a generator, so the environment can
   hand each step's PWM in. Reward: the competition score, the timed way
   back plus 5 s per wall touch over the whole attempt, with a small weight
-  on the search time and a fixed penalty for not finishing (`rl/env.py`).
-  Its score is set against the firmware's own driving on the same mazes. Stable-Baselines3 (PPO) on the CPU. (Decided 2026-12-12;
+  on the search time; an attempt that does not finish costs the rest of the
+  10 minutes plus a penalty, so failing early never pays (`rl/env.py`).
+  Training (`rl/train.py`): Stable-Baselines3 PPO on the CPU, one
+  environment per core, rewards scaled while training only. Its score is
+  set against the firmware's own driving on the same mazes
+  (`experiments/batch.py --policy`). (Decided 2026-12-12;
   before, the policy replaced only the PID.)
 
 ## Layout
@@ -255,7 +259,7 @@ firmware/
   patches/      fixes not yet in the course repository, applied when building
   Makefile, update.sh, README.md
 experiments/    drive_path.py, batch.py, view.py (exist)
-rl/             Gymnasium environment and training (milestone 4)
+rl/             env.py, train.py: Gymnasium environment and training (milestone 4)
 data/           measurements (see data/README.md)
 runs/           output, ignored by git
 tests/

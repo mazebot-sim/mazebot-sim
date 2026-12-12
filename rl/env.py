@@ -24,9 +24,12 @@ Observation (OBS_SIZE floats), only what the robot itself knows:
 
 Reward, the competition's score with the sign turned (docs/decisions.md):
 minus the timed way back in seconds, minus 5 for every wall touch over the
-whole attempt, minus SEARCH_TIME_WEIGHT per second of search, and minus
-FAIL_PENALTY when the attempt does not finish. A finished episode's reward
-is then -(score + SEARCH_TIME_WEIGHT * search time), the search counted
+whole attempt, minus SEARCH_TIME_WEIGHT per second of search. An attempt
+that does not finish costs as if the clock had run on to the attempt's
+limit (10 minutes), plus FAIL_PENALTY: failing is then never cheaper than
+finishing, and failing early never cheaper than failing late, so the policy
+cannot learn to crash to cut a bad attempt short. A finished episode's
+reward is -(score + SEARCH_TIME_WEIGHT * search time), the search counted
 from the first policy step (reset()'s info["t"]).
 """
 from __future__ import annotations
@@ -135,9 +138,10 @@ class MazeEnv(gym.Env):
         t_lift = sim.START_AT + result.search_time if result.search_time is not None else None
         reward = self._reward(prev, t_end, result.touches_search + result.touches_return, t_lift)
         if result.outcome != sim.FINISHED:
-            reward -= FAIL_PENALTY
+            # As if the clock ran on to the limit: no gain in failing early.
+            reward -= FAIL_PENALTY + max(0.0, sim.START_AT + self.max_attempt - t_end)
         info = self._info()
-        info.update(outcome=result.outcome, score=result.score, timed=result.timed,
+        info.update(outcome=result.outcome, score=result.score, timed=result.timed, time=result.time,
                     search_time=result.search_time, touches_search=result.touches_search,
                     touches_return=result.touches_return)
         return np.zeros(OBS_SIZE, dtype=np.float32), reward, True, False, info

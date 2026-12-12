@@ -137,7 +137,9 @@ score is set against the firmware's own on the same mazes.
       passing 10 minutes
 - [ ] Randomise the guessed parameters while training (sensor noise and
       lag, acceleration, pull, corridor width)
-- [ ] Train (PPO); evaluate against the reference on held-out mazes
+- [x] Training script (`rl/train.py`, PPO on all cores) and evaluation on
+      the reference mazes (`experiments/batch.py --policy`)
+- [ ] Train a policy that beats the reference on held-out mazes
 
 ### 5. Write-up
 

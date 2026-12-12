@@ -90,6 +90,8 @@ class MazeEnvTest(unittest.TestCase):
             total += reward
         self.assertEqual(info["outcome"], sim.SHORT)
         self.assertLess(total, -rl_env.FAIL_PENALTY)
+        # The rest of the 10 minutes is charged too: failing early saves nothing.
+        self.assertLess(total, -(rl_env.FAIL_PENALTY + sim.MAX_ATTEMPT - info["time"]))
         env.close()
 
     def test_driver_runs_as_the_environment_steps(self):
