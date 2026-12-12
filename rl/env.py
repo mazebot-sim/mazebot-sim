@@ -146,13 +146,54 @@ class MazeEnv(gym.Env):
         return {"maze_seed": self.maze_seed, "profile": self.profile}
 
     def _obs(self, d: sim.Decision) -> np.ndarray:
-        tel, prev = d.telemetry, self._prev.telemetry
-        o = np.zeros(OBS_SIZE, dtype=np.float32)
-        o[0:4] = [_metres(tel.left), _metres(tel.right), _metres(tel.front), _metres(tel.rear)]
-        o[4:7] = [_metres(prev.left), _metres(prev.right), _metres(prev.front)]
-        o[7] = np.clip(d.obs.heading_err / 900.0, -NO_WALL, NO_WALL)
-        o[8:10] = [d.obs.left_pwm / PWM_MAX, d.obs.right_pwm / PWM_MAX]
-        o[10] = d.obs.returning
-        o[11 + (d.obs.next_move if d.obs.next_move >= 0 else 4)] = 1.0
-        o[16] = self.profile == fw.PROFILE_DEMON
-        return o
+        return observe(d, self._prev.telemetry, self.profile)
+
+
+def observe(d: sim.Decision, prev: fw.Telemetry, profile: int) -> np.ndarray:
+    """The observation at a policy step (the module docstring); prev: the
+    telemetry at the policy step before (d's own at the first)."""
+    tel = d.telemetry
+    o = np.zeros(OBS_SIZE, dtype=np.float32)
+    o[0:4] = [_metres(tel.left), _metres(tel.right), _metres(tel.front), _metres(tel.rear)]
+    o[4:7] = [_metres(prev.left), _metres(prev.right), _metres(prev.front)]
+    o[7] = np.clip(d.obs.heading_err / 900.0, -NO_WALL, NO_WALL)
+    o[8:10] = [d.obs.left_pwm / PWM_MAX, d.obs.right_pwm / PWM_MAX]
+    o[10] = d.obs.returning
+    o[11 + (d.obs.next_move if d.obs.next_move >= 0 else 4)] = 1.0
+    o[16] = profile == fw.PROFILE_DEMON
+    return o
+
+
+class Constant:
+    """A stand-in model that always answers the same action, for trying
+    the loop before anything is trained: 'constant:SPEED,STEER'."""
+
+    def __init__(self, speed: float, steer: float):
+        self.action = np.array([speed, steer], dtype=np.float32)
+
+    def predict(self, obs, deterministic: bool = True):
+        return self.action, None
+
+
+def load(spec: str):
+    """A model from a Stable-Baselines3 PPO .zip, or 'constant:SPEED,STEER'."""
+    if spec.startswith("constant:"):
+        speed, steer = (float(v) for v in spec.split(":", 1)[1].split(","))
+        return Constant(speed, steer)
+    from stable_baselines3 import PPO  # the rl extra
+    return PPO.load(spec, device="cpu")
+
+
+class Driver:
+    """A trained model as sim.run()'s policy, for one run: sees what the
+    environment would show it and answers the PWM. Deterministic, as when
+    evaluating."""
+
+    def __init__(self, model, profile: int):
+        self.model, self.profile, self.prev = model, profile, None
+
+    def __call__(self, d: sim.Decision) -> tuple[int, int]:
+        prev = self.prev if self.prev is not None else d.telemetry
+        action, _ = self.model.predict(observe(d, prev, self.profile), deterministic=True)
+        self.prev = d.telemetry
+        return to_pwm(action)
