@@ -236,7 +236,9 @@ traces; `--save run.mp4` writes a video instead.
   Training (`rl/train.py`): Stable-Baselines3 PPO on the CPU, one
   environment per core, rewards scaled while training only. Each run
   folder keeps a `config.json` (settings, commit, one entry per session),
-  and `--resume` goes on from its newest checkpoint. The policy is
+  and `--resume` goes on from its newest checkpoint. Each attempt draws
+  the robot's uncertain values anew (`mazesim/params.py RANDOMISED`), so
+  the policy cannot fit the guesses. The policy is
   built to run on Styrmodul: a 32 + 32 network in integers in C
   (`firmware/policy/`), whose observation is computed by the same C from
   Styrmodul's own state during training; `rl/export.py` writes a trained

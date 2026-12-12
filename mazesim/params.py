@@ -5,7 +5,8 @@ measured values, or "guess" until measured (with the measurement that would
 replace it). Lengths in metres, times in seconds, angles in radians unless the
 name says otherwise.
 """
-from dataclasses import dataclass
+import random
+from dataclasses import dataclass, fields, replace
 
 
 @dataclass(frozen=True)
@@ -131,3 +132,46 @@ class RobotParams:
 
 
 G05 = RobotParams()
+
+
+# --- Randomised while training (docs/PLAN.md milestone 4) ---
+# A policy trained on one set of values learns those values; the guessed and
+# estimated ones may well be off on the robot. Each training attempt draws
+# them anew in these ranges, so the policy has to cope with all of them.
+# Every range is a guess around the value above, wider where the value is a
+# guess; data/README.md lists them. ("scale": a factor on the value above.)
+RANDOMISED = {
+    # Driving
+    "speed_slope":         (0.92, 1.08, "scale"),  # guess: the battery's charge; measured within 3 %
+    "accel_tau":           (0.10, 0.25, "set"),    # around the estimate 0.16 (B2 not measured)
+    "coast_tau":           (0.06, 0.16, "set"),    # around the estimate 0.10 (B3 not measured)
+    "brake_decel_max":     (3.0, 5.0, "set"),      # the estimate's own range
+    "reverse_speed_gain":  (0.9, 1.1, "set"),      # measured 1.0 at PWM 90 and 255 only
+    ("pull_curve", "pull_curve_per_speed"): (0.6, 1.4, "scale"),  # runs spread 16.5-26 cm at PWM 90
+    "spin_rate_slope":     (0.85, 1.15, "scale"),  # guess: the floor's grip
+    "track_width_eff":     (0.25, 0.40, "set"),    # guess (D1 not measured)
+    # Sensors
+    "ir_noise_v":          (0.005, 0.04, "set"),   # guess (S1 not measured)
+    "ir_lost_angle_deg":   (35.0, 55.0, "set"),    # around the estimate 45 (S1b)
+    "ir_floor_adc":        (20, 80, "set"),        # guess
+    "gyro_drift_dps":      (-4.0 / 60, 0.0, "set"),  # one measurement, -2 deg/min
+    "gyro_scale":          (0.99, 1.01, "set"),    # derived: the firmware's turns, timed by the
+                                                   # gyro, fail in the simulator beyond ~1 % and
+                                                   # work on the robot (C3's reading by eye: 3 %)
+    "gyro_rate_noise_lsb": (1.0, 4.0, "set"),      # guess
+    "tape_high":           (600, 900, "set"),      # guess; the threshold is 450
+    "tape_low":            (50, 250, "set"),       # guess
+    "tape_noise":          (15, 60, "set"),        # guess
+}
+
+
+def randomised(rng: random.Random, p: RobotParams = G05) -> RobotParams:
+    """p with every RANDOMISED value drawn evenly in its range."""
+    ints = {f.name for f in fields(RobotParams) if f.type in (int, "int")}
+    changes = {}
+    for names, (low, high, how) in RANDOMISED.items():
+        draw = rng.uniform(low, high)
+        for name in (names if isinstance(names, tuple) else (names,)):
+            value = getattr(p, name) * draw if how == "scale" else draw
+            changes[name] = round(value) if name in ints else value
+    return replace(p, **changes)

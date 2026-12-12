@@ -39,6 +39,7 @@ from the first policy step (reset()'s info["t"]).
 """
 from __future__ import annotations
 
+import random
 from typing import ClassVar
 
 import gymnasium as gym
@@ -48,7 +49,7 @@ from experiments.batch import COLS, ROWS, TRAIN_SEED_START, draw_size, parse_siz
 from mazesim import firmware as fw
 from mazesim import maze as mz
 from mazesim import sim
-from mazesim.params import G05, RobotParams
+from mazesim.params import G05, RobotParams, randomised
 
 PWM_FLOOR = 30                # policy.h POLICY_PWM_FLOOR; guess: well above pwm_start (9)
 PWM_MAX = 255
@@ -91,9 +92,12 @@ class MazeEnv(gym.Env):
 
     def __init__(self, profiles=("safe", "demon"), p: RobotParams = G05,
                  cols: int = COLS, rows: int = ROWS, max_attempt: float = sim.MAX_ATTEMPT,
-                 sizes: str | None = None):
+                 sizes: str | None = None, randomise: bool = False):
         """sizes: e.g. '4x4-7x9', each episode its maze's size drawn in the
-        range (experiments/batch.py parse_sizes()); None: always cols x rows."""
+        range (experiments/batch.py parse_sizes()); None: always cols x rows.
+        randomise: each episode draws the robot's uncertain values anew
+        around p (mazesim/params.py RANDOMISED)."""
+        self.randomise = randomise
         self.profiles = [PROFILES[name] for name in profiles]
         self.p, self.cols, self.rows, self.max_attempt = p, cols, rows, max_attempt
         self.sizes = parse_sizes(sizes) if sizes else (cols, rows, cols, rows)
@@ -116,7 +120,9 @@ class MazeEnv(gym.Env):
             cols, rows = draw_size(self.np_random, self.sizes) if (c0, r0) != (c1, r1) else (c0, r0)
             self.maze_size = options.get("cols", cols), options.get("rows", rows)
             maze = mz.generate(*self.maze_size, seed=self.maze_seed)
-            self._steps = sim.attempt(maze, self.maze_seed, self.profile, p=self.p,
+            self.robot = (randomised(random.Random(int(self.np_random.integers(2**62))), self.p)
+                          if self.randomise else self.p)
+            self._steps = sim.attempt(maze, self.maze_seed, self.profile, p=self.robot,
                                       max_attempt=self.max_attempt, ask=True)
             try:
                 decision = next(self._steps)

@@ -134,6 +134,23 @@ class MazeEnvTest(unittest.TestCase):
         self.assertEqual(fixed.reset(seed=3)[1]["size"], (4, 4))
         fixed.close()
 
+    def test_randomise_draws_a_robot_per_episode(self):
+        env = rl_env.MazeEnv(randomise=True)
+        robots = []
+        for k in range(3):
+            env.reset(seed=k)
+            robots.append(env.robot)
+        env.close()
+        self.assertEqual(len(set(robots)), 3)
+        again = rl_env.MazeEnv(randomise=True)
+        again.reset(seed=0)
+        again.close()
+        self.assertEqual(again.robot, robots[0])
+        plain = rl_env.MazeEnv()
+        plain.reset(seed=0)
+        plain.close()
+        self.assertIs(plain.robot, plain.p)
+
     def test_same_seed_same_episode(self):
         def episode():
             env = rl_env.MazeEnv()

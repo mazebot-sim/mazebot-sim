@@ -80,6 +80,15 @@ class TestBatchPolicy(unittest.TestCase):
         self.assertEqual(first, again)
         self.assertNotEqual((own["time"], own["outcome"]), (first["time"], first["outcome"]))
 
+    def test_randomised_robot_per_seed(self):
+        own = batch.run_one(batch.Job("demon", 4))
+        job = batch.Job("demon", 4, randomise=True)
+        drawn = batch.run_one(job)
+        self.assertEqual(drawn, batch.run_one(job))
+        self.assertNotEqual(own["time"], drawn["time"])
+        self.assertEqual(batch.robot_for(4), batch.robot_for(4))
+        self.assertNotEqual(batch.robot_for(4), batch.robot_for(5))
+
     def test_no_policy_for_super(self):
         with self.assertRaises(SystemExit):
             batch.main(["--policy", "constant:0,0", "--profiles", "super", "--mazes", "1"])
