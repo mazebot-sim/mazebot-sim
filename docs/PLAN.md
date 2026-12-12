@@ -82,8 +82,8 @@ project's firmware is finished and copied into `firmware/vendor/`
       noise, lag (`mazesim/sensors.py`)
 - [x] Gyro heading with drift, scale error and noise
 - [x] CI on GitHub: ruff, tests, coverage
-- [ ] `firmware/sim_api.c` and `firmware/Makefile`: one shared library
-- [ ] `mazesim/firmware.py`: load it with `ctypes`
+- [x] `firmware/sim_api.c` and `firmware/Makefile`: one shared library
+- [x] `mazesim/firmware.py`: load it with `ctypes`
 - [ ] IR as ADC values through Sensormodul's linearisation, so the firmware
       gets the same front distance as on the robot (`linearise_front()`
       merges the two front sensors)
@@ -99,7 +99,7 @@ project's firmware is finished and copied into `firmware/vendor/`
       demon, super demon), over a fixed set of mazes
 - [ ] IR reading lost when the wall is more than ~45° askew (S1b estimate)
 - [ ] `experiments/view.py`: replay a run with graphics, `--save` to GIF/MP4
-- [ ] CI: add the firmware build
+- [x] CI: add the firmware build
 
 ### 3. Many runs
 

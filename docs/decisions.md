@@ -41,3 +41,4 @@ adding a new line, not by editing the old one.
 | 2026-12-12 | The reference is the firmware's own driving in each run profile, on the same mazes; no separate PID baseline to beat | The score is the result, and the robot as it drives today gives it a scale |
 | 2026-12-12 | Validation against logged runs (old milestone 3) and tuning the firmware's parameters (old milestone 5) are dropped; learning no longer waits for them | Nothing is filmed or logged, and the learned driving is the goal |
 | 2026-12-12 | The learning code lives in `rl/`, with Gymnasium and Stable-Baselines3 as an optional dependency group | `mazesim/` stays standard library and fast to import |
+| 2026-12-12 | `mazesim/firmware.py` runs `make -C firmware` itself the first time it is loaded | Nobody runs a stale library after changing the C code, and the tests need no separate build step; CI also builds it on its own to show compiler warnings |

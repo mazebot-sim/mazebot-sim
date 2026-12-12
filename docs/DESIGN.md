@@ -88,9 +88,9 @@ on them and the lag appears by itself instead of being a fitted 150 ms.
   commit and `firmware/update.sh` copies a newer one.
 - `firmware/sim_api.c` is a thin layer with a few plain functions, so Python
   never needs to know the layout of the C structs:
-  `sim_new()`, `sim_free()`, `sim_start(speed)`,
-  `sens_step(raw readings) → telemetry`,
-  `ctrl_receive(telemetry)`, `ctrl_step() → motors, fork, state`.
+  `sim_new()`, `sim_free()`, `sim_start(speed, profile)`,
+  `sens_step(raw readings)` and `sens_telemetry()`, `pi_forward()`,
+  `ctrl_step() → motors, fork, phase, lifted, state` (exists).
   It does what the two `main.c` files do around the logic, and nothing more;
   compare them when updating the vendored copy.
 - `firmware/Makefile` builds one shared library (`.dylib` on macOS, `.so` on
