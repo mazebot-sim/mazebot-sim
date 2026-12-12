@@ -741,6 +741,9 @@ version = "0.1.0"
 source = { virtual = "." }
 
 [package.optional-dependencies]
+gym = [
+    { name = "gymnasium" },
+]
 rl = [
     { name = "gymnasium" },
     { name = "stable-baselines3" },
@@ -760,12 +763,13 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "gymnasium", marker = "extra == 'rl'" },
+    { name = "gymnasium", marker = "extra == 'gym'", specifier = ">=1.0" },
+    { name = "gymnasium", marker = "extra == 'rl'", specifier = ">=1.0" },
     { name = "matplotlib", marker = "extra == 'viz'", specifier = ">=3.9" },
     { name = "optuna", marker = "extra == 'tune'" },
     { name = "stable-baselines3", marker = "extra == 'rl'" },
 ]
-provides-extras = ["viz", "tune", "rl"]
+provides-extras = ["viz", "tune", "gym", "rl"]
 
 [package.metadata.requires-dev]
 dev = [

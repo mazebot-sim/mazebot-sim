@@ -153,6 +153,89 @@ void ctrl_step(sim_t *s, int32_t out[8])
     out[7] = s->sm.state;
 }
 
+/*
+ * A learned policy in place of the corridor PID (rl/, docs/PLAN.md
+ * milestone 4). It drives only where the PID would: in STATE_CORRIDOR_PID
+ * with a wall on both sides, forward, and before the firmware slows or
+ * brakes for an opening, a wall or the finish. Everything else stays the
+ * firmware's own.
+ */
+static bool corridor_driving(const sim_t *s)
+{
+    const state_machine_t *sm = &s->sm;
+    return sm->autonomous && sm->state == STATE_CORRIDOR_PID && !sm->run_done &&
+           sm->brake_ticks == 0 && sm->finish_brake_ticks == 0 &&
+           sm->left_open_ticks == 0 && sm->right_open_ticks == 0 &&
+           !sm->tape_follow && !sm->heading_hold &&
+           sm->motors.left_dir == DIR_FORWARD && sm->motors.right_dir == DIR_FORWARD &&
+           sm->motors.left_pwm > 0 && sm->motors.right_pwm > 0;
+}
+
+static uint32_t step_um(motor_output_t m)
+{
+    return (uint32_t)drive_speed_mm_s((uint8_t)(((uint16_t)m.left_pwm + m.right_pwm) / 2u)) * 25u;
+}
+
+static uint32_t adjust(uint32_t v, uint32_t added, uint32_t instead)
+{
+    return v >= added ? v - added + instead : instead;
+}
+
+/* Styrmodul, one 25 ms tick, with the policy's PWM (both sides forward) in
+ * place of the PID's when the step ends in corridor driving. The firmware
+ * counts its distances from its own motor commands at the end of the step;
+ * those counts are redone with the policy's, as on a robot that runs the
+ * policy. out as ctrl_step(), then out[8]: 1 if the policy's PWM was used. */
+void ctrl_step_policy(sim_t *s, int32_t out[9], uint8_t left_pwm, uint8_t right_pwm)
+{
+    state_machine_t *sm = &s->sm;
+    uint32_t start_before = sm->start_travel;
+    uint32_t return_before = sm->return_travel;
+    ctrl_step(s, out);
+    out[8] = 0;
+    if (!corridor_driving(s)) {
+        return;
+    }
+    motor_output_t policy = { .left_pwm = left_pwm, .right_pwm = right_pwm,
+                              .left_dir = DIR_FORWARD, .right_dir = DIR_FORWARD };
+    uint32_t added = step_um(sm->motors), instead = step_um(policy);
+    if (sm->start_travel != start_before) {
+        sm->start_travel = adjust(sm->start_travel, added, instead);
+    }
+    if (sm->autonomous && sm->returning) {
+        if (return_before < (uint32_t)SM_LINE_ARM_MM * 1000u) {
+            sm->return_travel = adjust(sm->return_travel, added, instead);
+        }
+        if (sm->line_seen) {
+            sm->line_travel = adjust(sm->line_travel, added, instead);
+        }
+    }
+    sm->motors = policy;
+    out[0] = left_pwm;
+    out[1] = DIR_FORWARD;
+    out[2] = right_pwm;
+    out[3] = DIR_FORWARD;
+    out[8] = 1;
+}
+
+/* What the policy sees besides the telemetry: out[0] 1 if the latest step
+ * was corridor driving (the policy is asked only then), out[1] the heading
+ * error against the corridor's heading in tenths of a degree (positive: the
+ * corridor lies to the left), out[2] 1 on the way back, out[3] the next move
+ * on the route back (route_move_t) or -1, out[4] and out[5] the latest left
+ * and right PWM (negative backwards). */
+void sim_policy_obs(const sim_t *s, int32_t out[6])
+{
+    const state_machine_t *sm = &s->sm;
+    route_move_t next;
+    out[0] = corridor_driving(s);
+    out[1] = sm->heading_valid ? (int16_t)(sm->heading_ref - s->gyro_angle) : 0;
+    out[2] = sm->returning;
+    out[3] = sm->returning && !sm->lost_back && route_peek_return(&sm->route, &next) ? (int32_t)next : -1;
+    out[4] = sm->motors.left_dir == DIR_FORWARD ? sm->motors.left_pwm : -sm->motors.left_pwm;
+    out[5] = sm->motors.right_dir == DIR_FORWARD ? sm->motors.right_pwm : -sm->motors.right_pwm;
+}
+
 /* Sensormodul's linearisation of one channel (ir_sensor_t), for building
  * the inverse curve: distance -> ADC value. */
 int32_t sim_linearise(int32_t channel, int32_t adc)

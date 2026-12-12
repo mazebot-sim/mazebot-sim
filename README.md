@@ -39,9 +39,9 @@ Tasks, roles and how we work are in [`docs/PLAN.md`](docs/PLAN.md).
 | Milestone | Goal | State |
 |---|---|---|
 | 1 | Maze generator, robot motion model, geometry | done |
-| 2 | Sensors and the real firmware in the loop: a whole attempt and its score | |
-| 3 | Many random mazes on all cores | |
-| 4 | Learned driving for the best score | |
+| 2 | Sensors and the real firmware in the loop: a whole attempt and its score | done |
+| 3 | Many random mazes on all cores | done |
+| 4 | Learned driving for the best score | started |
 | 5 | Write-up | |
 | later | The policy on the robot | |
 
@@ -76,6 +76,11 @@ steps), or save it as a GIF:
 uv run python -m experiments.view --maze 6 --profile demon
 uv run python -m experiments.view --maze 6 --start lift --save runs/maze6.gif --speed 3
 ```
+
+The Gymnasium environment for learned driving (`rl/env.py`, needs
+`uv sync --extra gym`, or `--extra rl` with Stable-Baselines3 for training):
+one episode is one attempt, and the policy drives the corridors.
+
 
 CI on GitHub runs the same checks, plus a coverage report, on every push to
 `main` and every pull request.

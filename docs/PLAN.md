@@ -117,9 +117,10 @@ finished, the score and the wall touches.
 Done when: a trained policy finishes mazes it has not trained on, and its
 score is set against the firmware's own on the same mazes.
 
-- [ ] Gymnasium environment in `rl/`; Gymnasium and Stable-Baselines3 as an
+- [x] Gymnasium environment in `rl/`; Gymnasium and Stable-Baselines3 as an
       optional dependency group, `mazesim/` stays standard library
-- [ ] The policy sets both sides' PWM every 25 ms while the firmware drives
+      (`rl/env.py`; the `gym` extra is Gymnasium alone, for CI)
+- [x] The policy sets both sides' PWM every 25 ms while the firmware drives
       a corridor (`CORRIDOR_PID`, up to where it slows for a node), searching
       and on the way back. The firmware keeps the rest: which way to go,
       stopping at nodes, rotating on the spot, the pick-up. The action is
@@ -129,9 +130,9 @@ score is set against the firmware's own on the same mazes.
       the firmware's 90° or 180° on the spot
 - [ ] The policy decides how far to back out of the goal's dead end before
       rotating (`BACK_TO_NODE`)
-- [ ] Observations: the IR distances, the heading, the speed, which part of
+- [x] Observations: the IR distances, the heading, the speed, which part of
       the attempt it is in, and on the way back the next move on the route
-- [ ] Reward: minus the time on the way back, minus 5 s per wall touch over
+- [x] Reward: minus the time on the way back, minus 5 s per wall touch over
       the whole attempt, a large penalty for getting stuck, stopping or
       passing 10 minutes
 - [ ] Randomise the guessed parameters while training (sensor noise and

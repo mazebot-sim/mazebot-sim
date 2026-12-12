@@ -1,0 +1,109 @@
+import unittest
+
+from mazesim import firmware as fw
+from mazesim import maze as mz
+from mazesim import sim
+
+try:
+    import numpy as np
+    from gymnasium.utils.env_checker import check_env
+
+    from rl import env as rl_env
+    HAS_GYM = True
+except ImportError:
+    HAS_GYM = False
+
+
+class PolicyInTheLoop(unittest.TestCase):
+    """The firmware's side: a policy drives only the corridors."""
+
+    def test_asking_and_answering_none_changes_nothing(self):
+        maze = mz.generate(4, 4, seed=1)
+        asked = []
+        own = sim.run(maze, seed=1, profile=fw.PROFILE_DEMON)
+        with_none = sim.run(maze, seed=1, profile=fw.PROFILE_DEMON,
+                            policy=lambda d: asked.append(d) or None)
+        self.assertGreater(len(asked), 100)
+        self.assertEqual((own.outcome, own.score, own.time), (with_none.outcome, with_none.score, with_none.time))
+
+    def test_policy_drives_corridors_only(self):
+        maze = mz.generate(4, 4, seed=2)
+        r = sim.run(maze, seed=2, profile=fw.PROFILE_SAFE, trace=True, policy=lambda d: (150, 140))
+        used = [f.out for f in r.trace if f.out.policy]
+        self.assertGreater(len(used), 100)
+        for out in used:
+            self.assertEqual(out.state, 2)                       # STATE_CORRIDOR_PID
+            self.assertEqual(out.motors, (150, fw.DIR_FORWARD, 140, fw.DIR_FORWARD))
+        # Turns, nodes and the pick-up stay the firmware's.
+        self.assertTrue(any(not f.out.policy and f.out.state != 2 for f in r.trace))
+
+    def test_decisions_see_the_way_back(self):
+        maze = mz.generate(4, 4, seed=1)
+        seen = []
+        sim.run(maze, seed=1, profile=fw.PROFILE_SAFE, policy=lambda d: seen.append(d) or None)
+        back = [d for d in seen if d.t_lift is not None]
+        self.assertTrue(back)
+        self.assertTrue(all(d.obs.returning for d in back))
+        self.assertFalse(any(d.obs.returning for d in seen if d.t_lift is None))
+        self.assertTrue(all(d.obs.corridor for d in seen))
+
+
+@unittest.skipUnless(HAS_GYM, "needs the gym extra")
+class MazeEnvTest(unittest.TestCase):
+
+    def test_to_pwm_bounds(self):
+        self.assertEqual(rl_env.to_pwm([1, 0]), (255, 255))
+        self.assertEqual(rl_env.to_pwm([-1, 0]), (rl_env.PWM_FLOOR, rl_env.PWM_FLOOR))
+        left, right = rl_env.to_pwm([0, 1])
+        self.assertLess(left, right)                             # positive steers left
+        for a in ([5, -5], [-3, 3], [0.2, -0.7]):
+            for pwm in rl_env.to_pwm(a):
+                self.assertTrue(rl_env.PWM_FLOOR <= pwm <= 255)
+
+    def test_gymnasium_checker(self):
+        env = rl_env.MazeEnv()
+        check_env(env, skip_render_check=True)
+        env.close()
+
+    def test_episode_return_is_minus_the_score(self):
+        env = rl_env.MazeEnv()
+        obs, info = env.reset(options={"maze_seed": 1, "profile": "safe"})
+        self.assertEqual(obs.shape, (rl_env.OBS_SIZE,))
+        t_first = info["t"]
+        total, done = 0.0, False
+        while not done:
+            obs, reward, done, truncated, info = env.step(np.array([0.5, 0.0]))  # PWM ~200
+            total += reward
+            self.assertFalse(truncated)
+        self.assertEqual(info["outcome"], sim.FINISHED)
+        searched = sim.START_AT + info["search_time"] - t_first
+        expected = -(info["score"] + rl_env.SEARCH_TIME_WEIGHT * searched)
+        self.assertAlmostEqual(total, expected, places=6)
+        env.close()
+
+    def test_failure_costs_the_penalty(self):
+        env = rl_env.MazeEnv()
+        env.reset(options={"maze_seed": 1, "profile": "safe"})
+        total, done = 0.0, False
+        while not done:
+            _, reward, done, _, info = env.step(np.array([-0.53, 0.0]))       # PWM ~90: short
+            total += reward
+        self.assertEqual(info["outcome"], sim.SHORT)
+        self.assertLess(total, -rl_env.FAIL_PENALTY)
+        env.close()
+
+    def test_same_seed_same_episode(self):
+        def episode():
+            env = rl_env.MazeEnv()
+            env.reset(seed=7)
+            rewards, done = [], False
+            while not done and len(rewards) < 300:
+                _, r, done, _, info = env.step(np.array([0.5, 0.1]))
+                rewards.append(r)
+            env.close()
+            return info["maze_seed"], rewards
+        self.assertEqual(episode(), episode())
+
+
+if __name__ == "__main__":
+    unittest.main()

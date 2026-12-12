@@ -7,6 +7,11 @@ its Styrmodul. The simulator calls, on its own clock:
     forward()                               every 20 ms (the Pi)
     step() -> Outputs                       every 25 ms (Styrmodul)
 
+A learned policy (rl/) can drive the corridors in place of the PID:
+policy_obs() says whether the latest step was corridor driving and what the
+policy sees besides the telemetry, and step(policy=(left, right)) uses its
+PWM when the step ends in corridor driving (firmware/sim_api.c).
+
 The library is built with `make -C firmware` the first time it is needed,
 and again whenever the C code changes.
 """
@@ -58,6 +63,8 @@ def _load():
         lib.ctrl_step.argtypes = [p, i32p]
         lib.sim_linearise.restype = ctypes.c_int32
         lib.sim_linearise.argtypes = [ctypes.c_int32, ctypes.c_int32]
+        lib.ctrl_step_policy.argtypes = [p, i32p, ctypes.c_uint8, ctypes.c_uint8]
+        lib.sim_policy_obs.argtypes = [p, i32p]
         lib.sim_route.restype = ctypes.c_int32
         lib.sim_route.argtypes = [p, ctypes.POINTER(ctypes.c_uint8)]
         _lib = lib
@@ -88,11 +95,23 @@ class Outputs:
     phase: int          # PHASE_*
     lifted: bool        # the object is held up: the competition's clock runs
     state: int          # motion_state_t, for traces
+    policy: bool = False  # the motors are a learned policy's, not the PID's
 
     @property
     def motors(self):
         """As robot.step() takes them: left PWM, left dir, right PWM, right dir."""
         return self.left_pwm, self.left_dir, self.right_pwm, self.right_dir
+
+
+@dataclass(frozen=True)
+class PolicyObs:
+    """Styrmodul's side of a policy's observation (sim_policy_obs())."""
+    corridor: bool      # the latest step was corridor driving: the policy's turn
+    heading_err: int    # corridor heading minus the gyro's, tenths of a degree
+    returning: bool     # on the way back
+    next_move: int      # the next move on the route back (ROUTE_MOVES index), -1 if none
+    left_pwm: int       # the latest motor commands, negative backwards
+    right_pwm: int
 
 
 def linearise(channel: int, adc: int) -> int:
@@ -108,7 +127,8 @@ class Firmware:
             raise MemoryError("sim_new() failed")
         self._ir = (ctypes.c_uint16 * IR_COUNT)()
         self._tape = (ctypes.c_uint16 * TAPE_COUNT)()
-        self._out = (ctypes.c_int32 * 8)()
+        self._out = (ctypes.c_int32 * 9)()
+        self._obs = (ctypes.c_int32 * 6)()
 
     def close(self):
         if self._h:
@@ -138,11 +158,23 @@ class Firmware:
         """Start in autonomous mode, as the Pi sends it."""
         self._lib.sim_start(self._h, speed, profile)
 
-    def step(self) -> Outputs:
-        """Styrmodul, one 25 ms tick."""
-        self._lib.ctrl_step(self._h, self._out)
+    def step(self, policy: tuple[int, int] | None = None) -> Outputs:
+        """Styrmodul, one 25 ms tick. policy: left and right PWM, both
+        forward, used in place of the PID's when the step ends in corridor
+        driving."""
         o = self._out
-        return Outputs(o[0], o[1], o[2], o[3], o[4], o[5], bool(o[6]), o[7])
+        if policy is None:
+            self._lib.ctrl_step(self._h, o)
+            o[8] = 0
+        else:
+            self._lib.ctrl_step_policy(self._h, o, *policy)
+        return Outputs(o[0], o[1], o[2], o[3], o[4], o[5], bool(o[6]), o[7], bool(o[8]))
+
+    def policy_obs(self) -> PolicyObs:
+        """What a policy sees besides the telemetry, after the latest step."""
+        self._lib.sim_policy_obs(self._h, self._obs)
+        o = self._obs
+        return PolicyObs(bool(o[0]), o[1], bool(o[2]), o[3], o[4], o[5])
 
     def route(self) -> str:
         """Styrmodul's route from the entrance, oldest move first, as
