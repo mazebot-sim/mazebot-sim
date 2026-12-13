@@ -97,9 +97,27 @@ watch it:
 ```
 uv run python -m rl.train --steps 2000000 --name ppo
 uv run python -m rl.train --resume runs/ppo         # after Ctrl-C or a sleeping laptop
-uv run python -m experiments.batch --policy runs/ppo/model.zip --profiles safe,demon
+uv run python -m experiments.validate runs/ppo                  # choose the best checkpoint -> best.zip
+uv run python -m experiments.evaluate runs/ppo/best.zip        # against the firmware, ~5 min
 uv run python -m experiments.view --maze 6 --policy runs/ppo/model.zip
 ```
+
+A long training runs at about 1 000 steps a second on 10 cores, so 10
+million steps take some 3 hours. On a Mac, keep it awake with `caffeinate`;
+if it stops anyway, `--resume` goes on from the last checkpoint (every
+250 000 steps):
+
+```
+caffeinate -i uv run python -m rl.train --steps 10000000 --name ppo-final
+```
+
+After training, `experiments/validate.py` scores every checkpoint on the
+validation mazes (seeds 1000–1099, ~40 s a checkpoint) and copies the best
+to `best.zip`. Only that one is then scored on the test mazes 1–100:
+`experiments/evaluate.py` runs it on all four evaluation sets (4 x 4 and
+mixed sizes, with the robot's values as measured and drawn), as the Python
+model and as the C network, and writes `evaluation.md` next to it. Choosing
+a checkpoint by the test mazes would make its result look better than it is.
 
 The policy is built to run on the robot's Styrmodul, in integers in C
 (`firmware/policy/`). Training writes it as `runs/ppo/policy_net.c`, and
