@@ -47,6 +47,14 @@ def _approach(v, target, tau, dt):
     return target + (v - target) * math.exp(-dt / tau)
 
 
+def _tau(v, target, pwm, p):
+    """A side's lag: coasting with the PWM 0, reverse_tau while driven against
+    its own motion (until it stops), else accel_tau."""
+    if not pwm:
+        return p.coast_tau
+    return p.reverse_tau if v * target < 0 else p.accel_tau
+
+
 def _brake_limit(v, new, a_max, dt):
     """new, but losing at most a_max * dt of speed when slowing down."""
     if v > 0 and new < v:
@@ -64,8 +72,8 @@ def step(state: RobotState, left_pwm: int, left_dir: int, right_pwm: int, right_
     if left_dir == BACKWARD and right_dir == BACKWARD:
         tl *= p.reverse_speed_gain
         tr *= p.reverse_speed_gain
-    vl = _approach(state.v_left, tl, p.accel_tau if left_pwm else p.coast_tau, dt)
-    vr = _approach(state.v_right, tr, p.accel_tau if right_pwm else p.coast_tau, dt)
+    vl = _approach(state.v_left, tl, _tau(state.v_left, tl, left_pwm, p), dt)
+    vr = _approach(state.v_right, tr, _tau(state.v_right, tr, right_pwm, p), dt)
     if state.v_left * state.v_right >= 0:   # not while rotating on the spot: that stop is
         vl = _brake_limit(state.v_left, vl, p.brake_decel_max, dt)    # part of the measured spin
         vr = _brake_limit(state.v_right, vr, p.brake_decel_max, dt)

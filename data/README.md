@@ -72,6 +72,7 @@ measurement. Each is marked as an estimate in `mazesim/params.py` or here.
 | B3 | `coast_tau` 0.10 s (range 0.07–0.16): ~3 cm roll-out from PWM 90, ~9 cm from 255 | Between the firmware's 70 ms guess and the 160 ms of slowing under power: coasting, nothing drives the wheels, but the gearboxes brake them less than the motor does |
 | S1 | Reading ≈ true distance; noise σ ≈ 0.15 cm at 10 cm, 0.4 cm at 15 cm, 0.8 cm at 25 cm, growing with the distance squared | Data sheet GP2Y0A41SK0F: output ≈ 12 V·cm / distance (3 V at 4 cm, 0.4 V at 30 cm), so a fixed 15 mV of voltage noise is σ = 0.015 × d² / 12 cm. Sensormodul's moving average lowers it, its linearisation adds an unknown ±1 cm |
 | S1b | No extra error up to ~40° beyond the geometry: the ray-cast gives distance / cos(angle) by itself (+3 % at 15°, +15 % at 30°); beyond ~45° treat the reading as lost | Triangulating IR sensors are insensitive to the surface angle until little light comes back |
+| B7 | `reverse_tau` 0.03 s: a side driven against its own motion (out of a turn on the spot, or into one) | Guess 2026-12-13: set so the firmware's 90° turns end straight, as on the robot, where `SM_TURN_LAG_TICKS` was tuned for that. With `accel_tau` (0.16 s) the left side, still backing when the firmware drove on, swung the robot several degrees past the corridor, and demon met the wall accelerating out of the turn: 5.0 touches per attempt on the mixed validation set, 2.0 with 0.03 s. Measure: the gyro's heading 1 s after five left and five right 90° turns |
 | C3 | Gyro scale 1.00 (±3 %) | One hand-turned 180° read 184.6° (2026-11-18), within reading error |
 | T1 | Corridors 40 ± 2 cm | Track specification 1.0, as `maze.CELL` and the planned random width |
 | S3 | Not needed: the robot sees the line in practice | Observed by the team |
@@ -98,6 +99,7 @@ guess around the value above.
 | `speed_slope` | × 0.92–1.08 | measured within 3 %; the battery's charge moves it (not modelled) |
 | `accel_tau` | 0.10–0.20 s | B2 estimated, not measured; no slower than 0.20, as the robot is up to speed quickly |
 | `coast_tau` | 0.06–0.16 s | B3 estimated, not measured |
+| `reverse_tau` | 0.02–0.06 s | B7 guessed; turns end within ~1° of straight across it |
 | `brake_decel_max` | 3–5 m/s² | the estimate's own range |
 | `pull_curve`, `pull_curve_per_speed` | × 0.6–1.4, one factor | single runs spread 16.5–26 cm at PWM 90 |
 | `spin_rate_slope` | × 0.85–1.15 | the floor's grip |

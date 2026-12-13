@@ -12,19 +12,26 @@ touch over the whole attempt, for finished runs only.
 uv run python -m experiments.batch --name reference
 ```
 
-2026-12-12:
+2026-12-13, with `reverse_tau` (`data/README.md` B7):
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 99/100 (99%) | 15.22 | 15.31 | 0.26 | lost 1 |
-| demon | 90/100 (90%) | 19.42 | 17.59 | 1.44 | lost 2, stuck 8 |
-| super | 80/100 (80%) | 20.63 | 19.35 | 2.12 | lost 12, short 2, stuck 6 |
+| safe | 100/100 (100%) | 14.42 | 14.36 | 0.14 | - |
+| demon | 98/100 (98%) | 12.83 | 12.61 | 0.27 | stuck 2 |
+| super | 99/100 (99%) | 13.62 | 13.07 | 1.05 | stuck 1 |
 
-Safe scores best: the faster profiles win time on the way back but lose more
-to wall touches (5 s each) than they win. Over the finished runs, the way
-back took 14.0 s (safe), 12.4 s (demon) and 10.4 s (super), and the touches
-cost 1.3 s, 7.1 s and 10.2 s; almost all of the faster profiles' touches
-are on the way back. Rerun after any change to the
+Demon scores best: over the finished runs the way back took 13.7 s (safe),
+11.6 s (demon) and 8.4 s (super), and the touches cost 0.7 s, 1.3 s and
+5.3 s.
+
+Before `reverse_tau` (2026-12-12), a side driven against its motion slowed
+as slowly as any (`accel_tau`, 0.16 s): out of every turn on the spot the
+left side, still backing, swung the robot on past the corridor, and the
+faster profiles met the wall accelerating out of it. Safe then scored best
+(safe 99 % 15.22 s 0.26 touches, demon 90 % 19.42 s 1.44, super 80 % 20.63
+s 2.12), the touches costing demon 7.1 s of its 19.4. The value is a guess
+set so the turns end straight (`docs/decisions.md`); the ranking of the
+profiles hangs on it, so it is the first thing to measure. Rerun after any change to the
 model or the firmware; the numbers are only comparable within one version.
 
 Since `firmware/patches/0002` (the finish line, 2026-12-12) the robot
@@ -45,24 +52,24 @@ sizes (`rl/train.py --sizes`, default 4x4-7x9).
 uv run python -m experiments.batch --sizes 4x4-7x9 --name reference_mixed
 ```
 
-2026-12-12:
+2026-12-13, with `reverse_tau`:
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 92/100 (92%) | 38.09 | 32.53 | 1.86 | lost 3, short 1, stuck 4 |
-| demon | 86/100 (86%) | 51.51 | 44.57 | 4.67 | lost 3, stuck 11 |
-| super | 75/100 (75%) | 64.02 | 59.38 | 5.31 | lost 12, short 5, stuck 8 |
+| safe | 90/100 (90%) | 34.39 | 29.44 | 1.60 | lost 4, missed 1, short 1, stuck 4 |
+| demon | 90/100 (90%) | 32.55 | 27.02 | 1.80 | lost 5, missed 1, short 1, stuck 3 |
+| super | 89/100 (89%) | 36.66 | 31.77 | 3.74 | lost 6, missed 1, stuck 4 |
 
-The larger mazes widen the gap: over the finished runs the way back took
-29.7 s (safe), 27.7 s (demon) and 37.2 s (super), and the touches cost
-8.4 s, 23.8 s and 26.8 s. The means rose since the finish-line patch only
-because larger mazes, which take longer, now finish too. Demon's touches cost almost as much as its whole
-way back, so there is the most to win in larger mazes.
+Over the finished runs the way back took 28.5 s (safe), 24.7 s (demon) and
+18.7 s (super), and the touches cost 5.9 s, 7.9 s and 17.9 s. Before
+`reverse_tau` (2026-12-12): safe 92 % 38.09 s, demon 86 % 51.51 s with 4.67
+touches per run, super 75 % 64.02 s.
 
 ## Comparison track: safe gets stuck
 
 On the comparison track (`mazesim/tracks.py`) safe gets stuck in 8 of
-run seeds 1–10 and demon finishes all 10. Looked into 2026-12-12:
+run seeds 1–10 and demon finishes all 10 (2026-12-13 with `reverse_tau`:
+9 and 10). Looked into 2026-12-12:
 
 - **Where:** on the way back, heading south down the long straight, where
   the side branch 3' opens to the east at (1, 2). The robot runs 10 cm east
@@ -102,30 +109,34 @@ uv run python -m experiments.batch --randomise --name reference_randomised
 uv run python -m experiments.batch --randomise --sizes 4x4-7x9 --name reference_mixed_randomised
 ```
 
-2026-12-13, with 14 values drawn (`accel_tau` up to 0.20 s), 4 × 4:
+2026-12-13, with 15 values drawn (`accel_tau` up to 0.20 s, `reverse_tau`
+0.02–0.06 s), 4 × 4:
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 100/100 (100%) | 16.28 | 16.56 | 0.45 | - |
-| demon | 95/100 (95%) | 18.66 | 16.15 | 1.26 | stuck 5 |
-| super | 84/100 (84%) | 19.44 | 17.62 | 2.07 | lost 10, short 3, stuck 3 |
+| safe | 99/100 (99%) | 16.09 | 15.77 | 0.44 | lost 1 |
+| demon | 97/100 (97%) | 13.93 | 14.15 | 0.51 | lost 1, stuck 2 |
+| super | 97/100 (97%) | 14.95 | 14.07 | 1.28 | lost 1, short 1, stuck 1 |
 
 Mixed sizes:
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 89/100 (89%) | 54.02 | 36.59 | 4.22 | lost 2, stuck 7, timeout 2 |
-| demon | 83/100 (83%) | 49.87 | 42.87 | 5.07 | lost 3, short 1, stuck 11, timeout 2 |
-| super | 71/100 (71%) | 65.69 | 48.85 | 6.32 | lost 7, short 7, stuck 13, timeout 2 |
+| safe | 92/100 (92%) | 39.07 | 31.37 | 3.20 | lost 1, missed 2, stuck 4, timeout 1 |
+| demon | 88/100 (88%) | 35.88 | 27.59 | 3.39 | lost 1, missed 2, short 1, stuck 7, timeout 1 |
+| super | 90/100 (90%) | 39.32 | 31.39 | 5.08 | lost 1, missed 2, stuck 6, timeout 1 |
 
-Safe's mixed mean is pulled up by a few long attempts that finish now; the
-median moves little. Before the finish-line patch (2026-12-12, 17 values)
+Before `reverse_tau` (14 values drawn): 4 × 4 safe 100 % 16.28 s, demon
+95 % 18.66 s, super 84 % 19.44 s; mixed safe 89 % 54.02 s, demon 83 %
+49.87 s, super 71 % 65.69 s.
+
+Before the finish-line patch (2026-12-12, 17 values)
 these read 80, 90 and 77 (4 × 4) and 64, 70 and 46 (mixed) finished, a
 fifth of safe's attempts `short`: a robot a few per cent slower than the
 model stopped millimetres before the line.
 
-What moves it, one value drawn at a time (2026-12-13, after the patch, with
-the ranges before `accel_tau` was narrowed; safe and demon finished of 100
+What moves it, one value drawn at a time (2026-12-13, after the patch,
+before `reverse_tau`, with the ranges before `accel_tau` was narrowed; safe and demon finished of 100
 and their mean score, mixed sizes; as measured 92 % 38.1 s and 86 % 51.5 s):
 
 - The gyro's scale: 85 % and 76 %. The firmware times its turns by the

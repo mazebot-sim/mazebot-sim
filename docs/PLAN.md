@@ -136,7 +136,7 @@ score is set against the firmware's own on the same mazes.
 - [x] Mixed maze sizes: training draws 4x4 to 7x9 per attempt, and a
       mixed-size evaluation set with the firmware's reference
       (`experiments/batch.py --sizes`, `docs/reference.md`)
-- [x] (JG) Randomise the guessed parameters while training: 14 values drawn
+- [x] (JG) Randomise the guessed parameters while training: 15 values drawn
       per attempt (`mazesim/params.py RANDOMISED`, ranges in
       `data/README.md`), and the evaluation sets scored with them drawn per
       seed too (`experiments/batch.py --randomise`, `docs/reference.md`)
@@ -179,6 +179,11 @@ score is set against the firmware's own on the same mazes.
 - [x] Validation in two rounds (every checkpoint on 100 mazes, the best on
       300 more) and a choice per profile as well (`best_safe.zip`,
       `best_demon.zip`)
+- [x] (JG) Turns on the spot end straight: a side driven against its own
+      motion stops in `reverse_tau` (0.03 s, a guess, B7), not `accel_tau`.
+      Out of every turn the backing left side swung the robot on several
+      degrees, and demon met the wall accelerating: 5.0 touches per attempt
+      on the mixed validation set, 2.0 after; demon now scores best
 - [ ] Train a policy that beats the reference on held-out mazes, also as
       the C network
 - [ ] On the robot (the team's call): the policy in Styrmodul, switched on
