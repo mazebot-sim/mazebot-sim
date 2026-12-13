@@ -65,6 +65,9 @@ class TestBatch(unittest.TestCase):
 
     def test_evaluation_and_training_mazes_apart(self):
         self.assertGreater(batch.TRAIN_SEED_START, batch.REFERENCE_MAZES)
+        # test 1..100, validation 1000..1099 and training 100000.. never meet
+        self.assertGreater(batch.VALIDATION_SEED_START, batch.REFERENCE_MAZES)
+        self.assertLessEqual(batch.VALIDATION_SEED_START + batch.VALIDATION_MAZES, batch.TRAIN_SEED_START)
 
 
 if __name__ == "__main__":
@@ -79,6 +82,12 @@ class TestBatchPolicy(unittest.TestCase):
         first, again = batch.run_one(job), batch.run_one(job)
         self.assertEqual(first, again)
         self.assertNotEqual((own["time"], own["outcome"]), (first["time"], first["outcome"]))
+
+    def test_run_batch_keeps_the_order(self):
+        jobs = [batch.Job("safe", s) for s in (3, 1, 2)]
+        rows = batch.run_batch(jobs, workers=2)
+        self.assertEqual([r["maze_seed"] for r in rows], [3, 1, 2])
+        self.assertEqual(rows[1], batch.run_one(jobs[1]))
 
     def test_randomised_robot_per_seed(self):
         own = batch.run_one(batch.Job("demon", 4))

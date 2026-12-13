@@ -102,35 +102,39 @@ uv run python -m experiments.batch --randomise --name reference_randomised
 uv run python -m experiments.batch --randomise --sizes 4x4-7x9 --name reference_mixed_randomised
 ```
 
-2026-12-12, 4 × 4:
+2026-12-13, with 14 values drawn (`accel_tau` up to 0.20 s), 4 × 4:
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 98/100 (98%) | 17.44 | 17.48 | 0.67 | stuck 1, timeout 1 |
-| demon | 92/100 (92%) | 21.23 | 19.41 | 1.85 | lost 2, stuck 5, timeout 1 |
-| super | 84/100 (84%) | 24.76 | 21.83 | 2.74 | lost 9, short 2, stuck 4, timeout 1 |
+| safe | 100/100 (100%) | 16.28 | 16.56 | 0.45 | - |
+| demon | 95/100 (95%) | 18.66 | 16.15 | 1.26 | stuck 5 |
+| super | 84/100 (84%) | 19.44 | 17.62 | 2.07 | lost 10, short 3, stuck 3 |
 
 Mixed sizes:
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 82/100 (82%) | 42.92 | 36.64 | 5.67 | lost 1, missed 1, short 1, stuck 12, timeout 3 |
-| demon | 83/100 (83%) | 59.33 | 50.63 | 6.90 | lost 3, missed 1, stuck 10, timeout 3 |
-| super | 66/100 (66%) | 74.49 | 64.62 | 7.78 | lost 7, missed 1, short 5, stuck 18, timeout 3 |
+| safe | 89/100 (89%) | 54.02 | 36.59 | 4.22 | lost 2, stuck 7, timeout 2 |
+| demon | 83/100 (83%) | 49.87 | 42.87 | 5.07 | lost 3, short 1, stuck 11, timeout 2 |
+| super | 71/100 (71%) | 65.69 | 48.85 | 6.32 | lost 7, short 7, stuck 13, timeout 2 |
 
-Before the finish-line patch these read 80, 90 and 77 (4 × 4) and 64, 70
-and 46 (mixed) finished, a fifth of safe's attempts `short`: a robot a few
-per cent slower than the model stopped millimetres before the line. Below,
-"one value at a time" is from before the patch.
+Safe's mixed mean is pulled up by a few long attempts that finish now; the
+median moves little. Before the finish-line patch (2026-12-12, 17 values)
+these read 80, 90 and 77 (4 × 4) and 64, 70 and 46 (mixed) finished, a
+fifth of safe's attempts `short`: a robot a few per cent slower than the
+model stopped millimetres before the line.
 
-What moves it most, one value drawn at a time on the 4 × 4 set (safe and
-demon finished, of 100; as measured 94 and 90):
+What moves it, one value drawn at a time (2026-12-13, after the patch, with
+the ranges before `accel_tau` was narrowed; safe and demon finished of 100
+and their mean score, mixed sizes; as measured 92 % 38.1 s and 86 % 51.5 s):
 
-- The gyro's scale: the firmware times its turns by the gyro alone, so a
-  scale error turns every corner wrong. With ±3 % drawn: 84 and 72, with 8
-  attempts that never ended. Hence the ±1 % range (`data/README.md`).
-- The speed per PWM, the acceleration and the braking: 88–90 for safe,
-  mostly `short`. The firmware counts the distance past the finish line
-  from its own motor commands, so a robot slower than the model stops
-  before it is wholly over the line. Fixed by `firmware/patches/0002`.
-- Everything else: within a few runs of the values as measured.
+- The gyro's scale: 85 % and 76 %. The firmware times its turns by the
+  gyro alone, so a scale error turns every corner wrong; with ±3 % drawn
+  (2026-12-12, 4 × 4) 84 and 72, with attempts that never ended. Hence the
+  ±1 % range (`data/README.md`).
+- The gyro's drift and noise: demon 80 % and 82 %.
+- The acceleration: demon's mean 60.8 s, 9 s slower; drawn up to 0.25 s
+  then, now up to 0.20 s.
+- Everything else within a few attempts of the values as measured, which
+  is the spread of a chaotic run; `reverse_speed_gain`, `ir_lost_angle_deg`
+  and `tape_low` changed no attempt at all and are no longer drawn.

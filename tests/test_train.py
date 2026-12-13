@@ -73,6 +73,27 @@ class TestTrain(unittest.TestCase):
                 in_dir(tmp, lambda: train.main(["--steps", "1024", "--envs", "1", "--name", "t"]))
 
             row = batch.run_one(batch.Job("demon", 2, policy=os.path.join(out, "model.zip")))
+            from experiments import validate
+            validate.main([out, "--mazes", "1"])
+            with open(os.path.join(out, "validation.csv")) as f:
+                names = [line.split(",")[0] for line in f.readlines()[1:]]
+            self.assertEqual(names[0], "firmware")
+            self.assertIn("model.zip", names)
+            self.assertTrue(any(n.startswith("checkpoints") for n in names))
+            for name in ("best.zip", "best_policy_net.c", "validation.md"):
+                self.assertTrue(os.path.exists(os.path.join(out, name)), name)
+            before = os.path.getmtime(os.path.join(out, "validation.csv"))
+            validate.main([out, "--mazes", "1"])                     # nothing new: nothing rerun
+            with open(os.path.join(out, "validation.csv")) as f:
+                self.assertEqual([line.split(",")[0] for line in f.readlines()[1:]], names)
+            self.assertGreaterEqual(os.path.getmtime(os.path.join(out, "validation.csv")), before)
+            from experiments import evaluate
+            evaluate.main([os.path.join(out, "model.zip"), "--mazes", "1"])
+            with open(os.path.join(out, "evaluation.md")) as f:
+                text = f.read()
+            self.assertEqual(text.count("| safe |") + text.count("| demon |"), 8)   # 4 sets x 2
+            with open(os.path.join(out, "evaluation.csv")) as f:
+                self.assertEqual(len(f.readlines()), 1 + 4 * 3 * 2)                   # set x driver x profile
             s = batch.sim
             self.assertIn(row["outcome"], (s.FINISHED, s.SHORT, s.STUCK, s.LOST, s.MISSED,
                                            s.DROPPED, s.TIMEOUT))

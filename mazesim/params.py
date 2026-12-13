@@ -81,8 +81,8 @@ class RobotParams:
     side_sensor_out: float = 0.07     # measured 2026-12-12: the side sensors' faces, 3 cm in
                                       # from the body's sides, level with the centre
     front_sensors_apart: float = 0.07  # measured 2026-12-12: centre to centre, symmetric
-    # All five point straight out (ahead, left, right, back): guess, the angles
-    # were not measured (A3).
+    # All five point straight out (ahead, left, right, back): stated by the
+    # team 2026-12-13 (A3); the angles were not measured.
     ir_short_period: float = 0.016    # data sheet GP2Y0A41SK0F: one measurement per ~16 ms
     ir_long_period: float = 0.038     # data sheet GP2Y0A02YK0F: ~38 ms
     # Noise: the output voltage is about k / distance, so a fixed voltage noise
@@ -143,16 +143,15 @@ G05 = RobotParams()
 RANDOMISED = {
     # Driving
     "speed_slope":         (0.92, 1.08, "scale"),  # guess: the battery's charge; measured within 3 %
-    "accel_tau":           (0.10, 0.25, "set"),    # around the estimate 0.16 (B2 not measured)
+    "accel_tau":           (0.10, 0.20, "set"),    # around the estimate 0.16 (B2 not measured);
+                                                   # up to 0.20: the robot is up to speed quickly
     "coast_tau":           (0.06, 0.16, "set"),    # around the estimate 0.10 (B3 not measured)
     "brake_decel_max":     (3.0, 5.0, "set"),      # the estimate's own range
-    "reverse_speed_gain":  (0.9, 1.1, "set"),      # measured 1.0 at PWM 90 and 255 only
     ("pull_curve", "pull_curve_per_speed"): (0.6, 1.4, "scale"),  # runs spread 16.5-26 cm at PWM 90
     "spin_rate_slope":     (0.85, 1.15, "scale"),  # guess: the floor's grip
     "track_width_eff":     (0.25, 0.40, "set"),    # guess (D1 not measured)
     # Sensors
     "ir_noise_v":          (0.005, 0.04, "set"),   # guess (S1 not measured)
-    "ir_lost_angle_deg":   (35.0, 55.0, "set"),    # around the estimate 45 (S1b)
     "ir_floor_adc":        (20, 80, "set"),        # guess
     "gyro_drift_dps":      (-4.0 / 60, 0.0, "set"),  # one measurement, -2 deg/min
     "gyro_scale":          (0.99, 1.01, "set"),    # derived: the firmware's turns, timed by the
@@ -160,7 +159,6 @@ RANDOMISED = {
                                                    # work on the robot (C3's reading by eye: 3 %)
     "gyro_rate_noise_lsb": (1.0, 4.0, "set"),      # guess
     "tape_high":           (600, 900, "set"),      # guess; the threshold is 450
-    "tape_low":            (50, 250, "set"),       # guess
     "tape_noise":          (15, 60, "set"),        # guess
 }
 

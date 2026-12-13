@@ -128,8 +128,6 @@ score is set against the firmware's own on the same mazes.
       both sides forward, PWM between a floor where the tracks still move
       and 255, and a limited difference between the sides. Every turn stays
       the firmware's 90° or 180° on the spot
-- [ ] The policy decides how far to back out of the goal's dead end before
-      rotating (`BACK_TO_NODE`)
 - [x] Observations: the IR distances, the heading, the speed, which part of
       the attempt it is in, and on the way back the next move on the route
 - [x] Reward: minus the time on the way back, minus 5 s per wall touch over
@@ -138,7 +136,7 @@ score is set against the firmware's own on the same mazes.
 - [x] Mixed maze sizes: training draws 4x4 to 7x9 per attempt, and a
       mixed-size evaluation set with the firmware's reference
       (`experiments/batch.py --sizes`, `docs/reference.md`)
-- [x] (JG) Randomise the guessed parameters while training: 17 values drawn
+- [x] (JG) Randomise the guessed parameters while training: 14 values drawn
       per attempt (`mazesim/params.py RANDOMISED`, ranges in
       `data/README.md`), and the evaluation sets scored with them drawn per
       seed too (`experiments/batch.py --randomise`, `docs/reference.md`)
@@ -172,6 +170,12 @@ score is set against the firmware's own on the same mazes.
       it starts at the firmware's level; demon's active wall brake is off
       while it drives (`firmware/patches/0003`), which ends a brake loop
       that timed out most demon attempts
+- [x] (JG) One command scores a model against the firmware on all four
+      evaluation sets, as the Python model and as the C network
+      (`experiments/evaluate.py`, ~5 min)
+- [x] (JG) Validation mazes (seeds 1000–1099) to choose a run's best
+      checkpoint (`experiments/validate.py` -> `best.zip`), so the test
+      mazes 1–100 score only the chosen policy, once
 - [ ] Train a policy that beats the reference on held-out mazes, also as
       the C network
 - [ ] On the robot (the team's call): the policy in Styrmodul, switched on
@@ -191,3 +195,5 @@ score is set against the firmware's own on the same mazes.
 
 Dropped on 2026-12-12 (`decisions.md`): validation against logged runs
 (nothing is filmed or logged) and tuning the firmware's parameters.
+Dropped on 2026-12-13: the policy deciding how far to back out of the
+goal's dead end (`BACK_TO_NODE`).

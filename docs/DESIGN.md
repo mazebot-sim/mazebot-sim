@@ -221,9 +221,9 @@ traces; `--save run.mp4` writes a video instead.
   attempt with the firmware in the loop. While the firmware drives a
   corridor, the policy corrects the PID's PWM every 25 ms (speed and
   steering added to the PID's own, so no correction drives as the firmware
-  does), searching and on the way back, and it chooses how far to back out of the goal's dead
-  end; the firmware keeps the navigation, stopping and rotating at nodes,
-  and the pick-up. The policy drives only where the PID would: in
+  does), searching and on the way back; the firmware keeps the navigation,
+  stopping and rotating at nodes, backing out of the goal's dead end, and
+  the pick-up. The policy drives only where the PID would: in
   `CORRIDOR_PID` with both walls, forward, not while the firmware brakes
   for an opening or the finish (`firmware/sim_api.c`,
   `ctrl_step_policy()`). While it drives, demon's active wall brake is off
@@ -241,7 +241,9 @@ traces; `--save run.mp4` writes a video instead.
   folder keeps a `config.json` (settings, commit, one entry per session),
   and `--resume` goes on from its newest checkpoint. Each attempt draws
   the robot's uncertain values anew (`mazesim/params.py RANDOMISED`), so
-  the policy cannot fit the guesses. The policy is
+  the policy cannot fit the guesses. The best checkpoint is chosen on
+  validation mazes (seeds 1000–1099, `experiments/validate.py`); the test
+  mazes 1–100 then score only that one (`experiments/evaluate.py`). The policy is
   built to run on Styrmodul: a 32 + 32 network in integers in C
   (`firmware/policy/`), whose observation is computed by the same C from
   Styrmodul's own state during training; `rl/export.py` writes a trained
