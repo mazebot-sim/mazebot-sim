@@ -118,8 +118,8 @@ def run(maze: mz.Maze, seed: int = 0, profile: int = fw.PROFILE_SAFE, speed: int
         p: RobotParams = G05, trace: bool = False, max_attempt: float = MAX_ATTEMPT,
         policy=None, net=None) -> RunResult:
     """One attempt. policy: called with a Decision at every Styrmodul step
-    that drives a corridor, returns left and right PWM (both forward) or
-    None for the PID's own; None: the firmware alone. net: the integer
+    that drives a corridor, returns speed and steer corrections to the PID's
+    PWM (Q12, rl/env.py to_q12()) or None for the PID's own; None: the firmware alone. net: the integer
     network's weights (rl/export.py) drive the corridors in C instead, as on
     the robot."""
     if policy is not None and net is not None:
@@ -138,7 +138,7 @@ def attempt(maze: mz.Maze, seed: int = 0, profile: int = fw.PROFILE_SAFE, speed:
             ask: bool = False, net=None):
     """run() as a generator, for a caller that cannot be called back (a
     Gymnasium environment): with ask, yields a Decision at every corridor
-    step and takes the PWM (or None) through send(); returns the RunResult."""
+    step and takes the action (Q12, or None) through send(); returns the RunResult."""
     firmware = fw.Firmware()
     if net is not None:
         firmware.set_net(fw.net_array(net))

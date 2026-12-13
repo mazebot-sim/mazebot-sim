@@ -11,7 +11,7 @@ the share finished, the competition score and the wall touches.
 With --policy a trained model (rl/) drives the corridors, on the same mazes
 and seeds, so its table sets straight against the firmware's own
 (docs/reference.md). It needs the rl extra, or the gym extra for
-'constant:SPEED,STEER'. Add --c to run it as the robot would: the integer
+'constant:SPEED,STEER', a fixed correction to the PID. Add --c to run it as the robot would: the integer
 network in C (rl/export.py, firmware/policy/policy.c).
 
 Maze seeds 1..N are the evaluation set: the reference score and every

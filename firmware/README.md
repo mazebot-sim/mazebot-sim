@@ -78,6 +78,14 @@ patch.
   (`--randomise`), a robot a few per cent slower stopped millimetres short:
   safe finished 80 -> 98 of the 4 x 4 set, and no finished run got slower
   (`docs/reference.md`).
+- `0003-policy-drives-no-wall-brake.patch` (2026-12-12): not a fix but
+  what Styrmodul needs to run the policy. A flag, `policy_drives`, that
+  `sim_api.c` sets while a policy drives a corridor; demon's active wall
+  brake is off then. Without it, the policy's speed set the brake off
+  again after every brake: the robot shook about 42 cm from the wall until
+  the attempt timed out (64 of 100 demon attempts on the mixed-size set,
+  2026-12-12). With no correction, demon then finishes 92 of the 4 x 4 set
+  (firmware 90) and 88 of the mixed-size set (86).
 
 ## The learned policy
 
@@ -85,8 +93,9 @@ patch.
 for the corridors as Styrmodul would run it (`docs/decisions.md`
 2026-12-12). Integers only (Q12), weights in flash on the AVR, plain C99.
 `policy_observe()` builds what the policy is shown from Styrmodul's own
-state, `policy_act()` runs the network and `policy_pwm()` turns its answer
-into PWM. Training takes its observation from the same code, and
+state, `policy_act()` runs the network and `policy_pwm()` adds its answer,
+a speed and a steering correction, to the PID's PWM: no correction drives
+as the firmware does. Training takes its observation from the same code, and
 `sim_api.c` (`ctrl_step_net()`) runs the network in the simulator, so the
 batch scores the code the robot would run (`experiments/batch.py --policy
 ... --c`). `rl/export.py` writes a trained model's weights as
@@ -97,8 +106,11 @@ To try it on the robot, in the course repository's Styrmodul:
 - add `policy.c`, `policy.h` and a `policy_net.c`;
 - keep the rear distance from `MSG_TELEMETRY` in `main.c`, as `pi_forward()`
   here does (`main.c` drops it today);
-- where the state machine drives a corridor with the PID, use the policy's
-  PWM and count the distances with it, as `ctrl_step_policy()` in
-  `sim_api.c` does; switched on by a run profile, so the PID stays;
+- where the state machine drives a corridor with the PID, correct the
+  PID's PWM with the policy and count the distances with the result, as
+  `ctrl_step_policy()` in `sim_api.c` does; switched on by a run profile,
+  so the PID stays;
+- set `policy_drives` while the policy drives (`patches/0003`), so demon's
+  active wall brake does not fight the policy's speed;
 - measure how long one policy step takes: estimated from the compiled code
   at about 90 000 cycles, some 11 ms of the 25 ms step at 8 MHz.

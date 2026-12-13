@@ -13,10 +13,17 @@
  * Our own code, not the course repository's: it goes into Styrmodul when
  * the team decides to try it on the robot.
  *
- * One step, every 25 ms while the firmware drives a corridor:
+ * The policy builds on the corridor PID rather than replacing it: its
+ * action is a correction added to the PID's own PWM, so an action of 0
+ * drives exactly as the firmware does (docs/decisions.md 2026-12-12).
+ *
+ * One step, every 25 ms while the firmware drives a corridor, after the
+ * PID has computed its PWM:
  *     policy_observe(&input, &memory, obs);
  *     policy_act(&POLICY_NET, obs, action);
- *     policy_pwm(action, &left_pwm, &right_pwm);
+ *     policy_pwm(action, pid_left, pid_right, &left_pwm, &right_pwm);
+ * and, while a policy drives, sm->policy_drives (firmware/patches/0003):
+ * the policy sets the speed, so demon's active wall brake stays off.
  */
 #ifndef POLICY_H
 #define POLICY_H
@@ -37,12 +44,13 @@
 #define POLICY_OBS      17
 #define POLICY_H1       32
 #define POLICY_H2       32
-#define POLICY_ACT      2       /* speed, steer, each -POLICY_ONE..POLICY_ONE */
+#define POLICY_ACT      2       /* speed, steer corrections, each -POLICY_ONE..POLICY_ONE */
 
 #define POLICY_NO_WALL  (2 * POLICY_ONE)    /* the observation for "nothing in range": 2 m */
 #define POLICY_PWM_FLOOR 30u    /* guess: well above pwm_start (9), the tracks surely move */
 #define POLICY_PWM_MAX   255u
-#define POLICY_STEER_MAX 127u   /* PID_OUTPUT_LIMIT: steer as hard as the PID can */
+#define POLICY_SPEED_MAX 128u   /* speed 1.0 adds this to both sides' PWM: about half the range */
+#define POLICY_STEER_MAX 127u   /* PID_OUTPUT_LIMIT: steer 1.0 adds as much as the PID's largest */
 
 /* The weights, Q12, row by row: out[i] = sum_j w[i][j] * in[j] + b[i]. */
 typedef struct {
@@ -79,11 +87,15 @@ void policy_memory_init(policy_memory_t *m);
 /* The observation, Q12 (rl/env.py lists it), and the memory moved on. */
 void policy_observe(const policy_input_t *in, policy_memory_t *m, int16_t obs[POLICY_OBS]);
 
-/* The network: speed and steer, each clipped to -POLICY_ONE..POLICY_ONE. */
+/* The network: speed and steer corrections, each clipped to -POLICY_ONE..POLICY_ONE. */
 void policy_act(const policy_net_t *net, const int16_t obs[POLICY_OBS], int16_t action[POLICY_ACT]);
 
-/* Speed and steer as left and right PWM, both forward, within
- * POLICY_PWM_FLOOR..POLICY_PWM_MAX. Positive steer turns left. */
-void policy_pwm(const int16_t action[POLICY_ACT], uint8_t *left, uint8_t *right);
+/* The PID's PWM (both forward) corrected by the action: speed * SPEED_MAX
+ * added to both sides, steer * STEER_MAX taken from the left and added to
+ * the right (positive steer turns left, as the PID's u). Each side within
+ * POLICY_PWM_FLOOR (or the PID's own, if lower) and POLICY_PWM_MAX, so an
+ * action of 0 gives the PID's PWM unchanged. */
+void policy_pwm(const int16_t action[POLICY_ACT], uint8_t pid_left, uint8_t pid_right,
+                uint8_t *left, uint8_t *right);
 
 #endif

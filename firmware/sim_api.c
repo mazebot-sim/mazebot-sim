@@ -148,8 +148,9 @@ void sim_start(sim_t *s, uint8_t speed, uint8_t profile)
 /* Styrmodul, one 25 ms tick. out: left PWM, left direction, right PWM,
  * right direction, fork servo pulse (us), RUN_PHASE_*, lifted (the
  * competition's timing), motion_state_t. */
-void ctrl_step(sim_t *s, int32_t out[8])
+static void run_step(sim_t *s, int32_t out[8], bool policy_drives)
 {
+    s->sm.policy_drives = policy_drives;
     state_machine_step(&s->sm, s->dist_left, s->dist_right, s->dist_front, s->gyro_angle);
     out[0] = s->sm.motors.left_pwm;
     out[1] = s->sm.motors.left_dir;
@@ -161,12 +162,19 @@ void ctrl_step(sim_t *s, int32_t out[8])
     out[7] = s->sm.state;
 }
 
+void ctrl_step(sim_t *s, int32_t out[8])
+{
+    run_step(s, out, false);
+}
+
 /*
- * A learned policy in place of the corridor PID (rl/, docs/PLAN.md
- * milestone 4). It drives only where the PID would: in STATE_CORRIDOR_PID
- * with a wall on both sides, forward, and before the firmware slows or
- * brakes for an opening, a wall or the finish. Everything else stays the
- * firmware's own.
+ * A learned policy on top of the corridor PID (rl/, docs/PLAN.md
+ * milestone 4): its action corrects the PID's PWM (policy_pwm()). It drives
+ * only where the PID would: in STATE_CORRIDOR_PID with a wall on both sides,
+ * forward, and not while the firmware brakes for an opening or the finish.
+ * While it drives, demon's active wall brake is off (sm->policy_drives,
+ * firmware/patches/0003): the speed up to the firmware's stop is the
+ * policy's. Stopping and turning at nodes stay the firmware's own.
  */
 static bool corridor_driving(const sim_t *s)
 {
@@ -189,21 +197,25 @@ static uint32_t adjust(uint32_t v, uint32_t added, uint32_t instead)
     return v >= added ? v - added + instead : instead;
 }
 
-/* Styrmodul, one 25 ms tick, with the policy's PWM (both sides forward) in
- * place of the PID's when the step ends in corridor driving. The firmware
- * counts its distances from its own motor commands at the end of the step;
- * those counts are redone with the policy's, as on a robot that runs the
- * policy. out as ctrl_step(), then out[8]: 1 if the policy's PWM was used. */
-void ctrl_step_policy(sim_t *s, int32_t out[9], uint8_t left_pwm, uint8_t right_pwm)
+/* Styrmodul, one 25 ms tick, with the policy's action (speed and steer
+ * corrections, Q12) applied to the PID's PWM when the step ends in corridor
+ * driving. The firmware counts its distances from its own motor commands at
+ * the end of the step; those counts are redone with the corrected ones, as
+ * on a robot that runs the policy. out as ctrl_step(), then out[8]: 1 if the
+ * policy's PWM was used. */
+void ctrl_step_policy(sim_t *s, int32_t out[9], int16_t speed, int16_t steer)
 {
     state_machine_t *sm = &s->sm;
     uint32_t start_before = sm->start_travel;
     uint32_t return_before = sm->return_travel;
-    ctrl_step(s, out);
+    run_step(s, out, true);
     out[8] = 0;
     if (!corridor_driving(s)) {
         return;
     }
+    int16_t action[POLICY_ACT] = { speed, steer };
+    uint8_t left_pwm, right_pwm;
+    policy_pwm(action, sm->motors.left_pwm, sm->motors.right_pwm, &left_pwm, &right_pwm);
     motor_output_t policy = { .left_pwm = left_pwm, .right_pwm = right_pwm,
                               .left_dir = DIR_FORWARD, .right_dir = DIR_FORWARD };
     uint32_t added = step_um(sm->motors), instead = step_um(policy);
@@ -288,11 +300,11 @@ void sim_policy_act(const int16_t *net, const int16_t obs[POLICY_OBS], int16_t a
 }
 
 /* policy_pwm(), for tests: out left and right PWM. */
-void sim_policy_pwm(int16_t speed, int16_t steer, int32_t out[2])
+void sim_policy_pwm(int16_t speed, int16_t steer, uint8_t pid_left, uint8_t pid_right, int32_t out[2])
 {
     int16_t action[POLICY_ACT] = { speed, steer };
     uint8_t l, r;
-    policy_pwm(action, &l, &r);
+    policy_pwm(action, pid_left, pid_right, &l, &r);
     out[0] = l;
     out[1] = r;
 }
@@ -308,11 +320,9 @@ void ctrl_step_net(sim_t *s, int32_t out[9])
         return;
     }
     int16_t obs[POLICY_OBS], action[POLICY_ACT];
-    uint8_t l, r;
     sim_policy_features(s, obs);
     policy_act(s->net, obs, action);
-    policy_pwm(action, &l, &r);
-    ctrl_step_policy(s, out, l, r);
+    ctrl_step_policy(s, out, action[0], action[1]);
 }
 
 /* Sensormodul's linearisation of one channel (ir_sensor_t), for building

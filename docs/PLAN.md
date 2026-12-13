@@ -165,6 +165,13 @@ score is set against the firmware's own on the same mazes.
       slightly slow robot stopped on it (a fifth of safe's attempts with
       the robot's values drawn). 300 mm (`firmware/patches/0002`); for the
       course repository too
+- [x] Training starts with small exploration noise (std 0.14, not 1), and
+      the firmware library builds under a lock so parallel workers do not
+      break each other's build
+- [x] The policy builds on the PID: its action corrects the PID's PWM, so
+      it starts at the firmware's level; demon's active wall brake is off
+      while it drives (`firmware/patches/0003`), which ends a brake loop
+      that timed out most demon attempts
 - [ ] Train a policy that beats the reference on held-out mazes, also as
       the C network
 - [ ] On the robot (the team's call): the policy in Styrmodul, switched on

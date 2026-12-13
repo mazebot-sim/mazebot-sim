@@ -1,0 +1,29 @@
+--- a/styrmodul/state_machine.h
++++ b/styrmodul/state_machine.h
+@@ -450,6 +450,7 @@
+     uint16_t       line_stop_mm;     /* the run ends this far past the line: SM_LINE_TO_REAR_MM */
+     uint8_t        finish_brake_ticks; /* hard braking ticks left after the line */
+     bool           wall_brake;       /* brake_ticks are for a wall ahead, not a node */
++    bool           policy_drives;    /* a learned policy sets the corridor speed: no active wall brake */
+     bool           reversed;         /* backed out: at the node facing the goal */
+     bool           blank_flip;       /* the turn under way is out of a reversed node */
+     bool           lost_back;        /* way back lost at a node: right-hand rule to the line */
+--- a/styrmodul/state_machine.c
++++ b/styrmodul/state_machine.c
+@@ -28,6 +28,7 @@
+     sm->goal_pulse = false;
+     sm->left_extra_done = false;
+     sm->wall_brake = false;
++    sm->policy_drives = false;
+     sm->reversed = false;
+     sm->blank_flip = false;
+     sm->lost_back = false;
+@@ -976,7 +977,7 @@
+                 sm->brake_ticks = 0; /* walls again: it was noise */
+             }
+         }
+-        if (sm->autonomous && demon_back(sm) &&
++        if (sm->autonomous && demon_back(sm) && !sm->policy_drives &&
+             sm->brake_ticks == 0 && dist_front_cm <= wall_brake_cm(sm) &&
+             forward_pwm(sm) >= SM_ACTIVE_BRAKE_MIN_SPEED && speed == SM_APPROACH_SPEED) {
+             /* Demon at speed near a wall: brake actively. */

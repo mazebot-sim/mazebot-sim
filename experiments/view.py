@@ -15,9 +15,9 @@ shows runs side by side on one clock, each from its own start (with
 by experiments/test_track.py, replayed as it was even if the simulator has
 changed since.
 
-With --policy a trained model (rl/env.py) drives the corridors in place of
-the PID; the caption says who drives at each step. 'constant:SPEED,STEER'
-in place of a file tries a fixed action. A policy needs the gym extra, a
+With --policy a trained model (rl/env.py) corrects the PID in the
+corridors; the caption says who drives at each step. 'constant:SPEED,STEER'
+in place of a file tries a fixed correction ('constant:0,0': the PID's own). A policy needs the gym extra, a
 .zip the rl extra.
 
 A run is fully decided by its maze seed and run profile, so nothing needs to
