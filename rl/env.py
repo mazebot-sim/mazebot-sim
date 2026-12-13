@@ -3,8 +3,9 @@ robot's real firmware in the loop and a policy driving its corridors.
 
 The firmware runs the attempt as on the robot: it searches, stops and
 rotates at nodes, picks the object up, backs out and drives the route back.
-Wherever it would drive a corridor with its PID (both walls, forward, not
-braking for an opening or the finish), it asks the policy, every 25 ms
+Wherever it drives a corridor forward (with its PID between two walls, or
+holding its heading with a side open; not braking for an opening, a wall or
+the finish, nor on the goal's tape), it asks the policy, every 25 ms
 Styrmodul step (firmware/sim_api.c). Each such step is one step here. The
 policy builds on the PID: its action corrects the PID's PWM, so an action
 of 0 drives as the firmware does. While it drives, demon's active wall

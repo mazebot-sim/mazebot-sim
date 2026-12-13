@@ -170,8 +170,11 @@ void ctrl_step(sim_t *s, int32_t out[8])
 /*
  * A learned policy on top of the corridor PID (rl/, docs/PLAN.md
  * milestone 4): its action corrects the PID's PWM (policy_pwm()). It drives
- * only where the PID would: in STATE_CORRIDOR_PID with a wall on both sides,
- * forward, and not while the firmware brakes for an opening or the finish.
+ * only in STATE_CORRIDOR_PID, forward, and not while the firmware brakes for
+ * an opening, a wall or the finish, nor on the goal's tape: between two walls,
+ * where it corrects the PID, and with a side open, where it corrects the
+ * firmware's heading hold (an opening being confirmed, or one passed after a
+ * turn).
  * While it drives, demon's active wall brake is off (sm->policy_drives,
  * firmware/patches/0003): the speed up to the firmware's stop is the
  * policy's. Stopping and turning at nodes stay the firmware's own.
@@ -181,8 +184,7 @@ static bool corridor_driving(const sim_t *s)
     const state_machine_t *sm = &s->sm;
     return sm->autonomous && sm->state == STATE_CORRIDOR_PID && !sm->run_done &&
            sm->brake_ticks == 0 && sm->finish_brake_ticks == 0 &&
-           sm->left_open_ticks == 0 && sm->right_open_ticks == 0 &&
-           !sm->tape_follow && !sm->heading_hold &&
+           !sm->tape_follow &&
            sm->motors.left_dir == DIR_FORWARD && sm->motors.right_dir == DIR_FORWARD &&
            sm->motors.left_pwm > 0 && sm->motors.right_pwm > 0;
 }

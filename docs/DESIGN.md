@@ -223,10 +223,10 @@ traces; `--save run.mp4` writes a video instead.
   steering added to the PID's own, so no correction drives as the firmware
   does), searching and on the way back; the firmware keeps the navigation,
   stopping and rotating at nodes, backing out of the goal's dead end, and
-  the pick-up. The policy drives only where the PID would: in
-  `CORRIDOR_PID` with both walls, forward, not while the firmware brakes
-  for an opening or the finish (`firmware/sim_api.c`,
-  `ctrl_step_policy()`). While it drives, demon's active wall brake is off
+  the pick-up. The policy drives in `CORRIDOR_PID`, forward, not while
+  the firmware brakes for an opening, a wall or the finish, nor on the
+  goal's tape: between two walls it corrects the PID, with a side open the
+  firmware's heading hold (`firmware/sim_api.c`, `ctrl_step_policy()`). While it drives, demon's active wall brake is off
   (`firmware/patches/0003`): the speed up to the firmware's stop at a node
   is the policy's. The firmware's distance estimates count from its
   motor commands, so the distances it counted at the end of a policy step

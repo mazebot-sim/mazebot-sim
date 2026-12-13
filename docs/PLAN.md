@@ -179,6 +179,10 @@ score is set against the firmware's own on the same mazes.
 - [x] Validation in two rounds (every checkpoint on 100 mazes, the best on
       300 more) and a choice per profile as well (`best_safe.zip`,
       `best_demon.zip`)
+- [x] (JG) The policy also drives with a side open (the firmware's heading
+      hold), about half the way back instead of a fifth, and the learning
+      rate falls to 0 over the run: the first long run was best at 2.75 M
+      steps of 10 M and fell apart after 7.5 M
 - [x] (JG) Turns on the spot end straight: a side driven against its own
       motion stops in `reverse_tau` (0.03 s, a guess, B7), not `accel_tau`.
       Out of every turn the backing left side swung the robot on several

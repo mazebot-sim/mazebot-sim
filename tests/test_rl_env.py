@@ -36,6 +36,10 @@ class PolicyInTheLoop(unittest.TestCase):
             self.assertEqual(out.state, 2)                       # STATE_CORRIDOR_PID
             self.assertEqual((out.left_dir, out.right_dir), (fw.DIR_FORWARD, fw.DIR_FORWARD))
         self.assertGreater(sum(o.left_pwm + o.right_pwm for o in used) / len(used) / 2, 90 + 60)
+        # Between two walls and with a side open (the firmware's heading hold).
+        sides = [(f.telemetry.left, f.telemetry.right) for f in r.trace if f.out.policy]
+        self.assertTrue(any(left > 25 or right > 25 for left, right in sides))
+        self.assertTrue(any(left <= 25 and right <= 25 for left, right in sides))
         # Turns, nodes and the pick-up stay the firmware's.
         self.assertTrue(any(not f.out.policy and f.out.state != 2 for f in r.trace))
 
