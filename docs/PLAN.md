@@ -176,6 +176,9 @@ score is set against the firmware's own on the same mazes.
 - [x] (JG) Validation mazes (seeds 1000–1099) to choose a run's best
       checkpoint (`experiments/validate.py` -> `best.zip`), so the test
       mazes 1–100 score only the chosen policy, once
+- [x] Validation in two rounds (every checkpoint on 100 mazes, the best on
+      300 more) and a choice per profile as well (`best_safe.zip`,
+      `best_demon.zip`)
 - [ ] Train a policy that beats the reference on held-out mazes, also as
       the C network
 - [ ] On the robot (the team's call): the policy in Styrmodul, switched on

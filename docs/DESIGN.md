@@ -242,7 +242,7 @@ traces; `--save run.mp4` writes a video instead.
   and `--resume` goes on from its newest checkpoint. Each attempt draws
   the robot's uncertain values anew (`mazesim/params.py RANDOMISED`), so
   the policy cannot fit the guesses. The best checkpoint is chosen on
-  validation mazes (seeds 1000–1099, `experiments/validate.py`); the test
+  validation mazes (seeds 1000–1399, `experiments/validate.py`), one for both profiles and one per profile; the test
   mazes 1–100 then score only that one (`experiments/evaluate.py`). The policy is
   built to run on Styrmodul: a 32 + 32 network in integers in C
   (`firmware/policy/`), whose observation is computed by the same C from

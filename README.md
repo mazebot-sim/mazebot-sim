@@ -97,7 +97,7 @@ watch it:
 ```
 uv run python -m rl.train --steps 2000000 --name ppo
 uv run python -m rl.train --resume runs/ppo         # after Ctrl-C or a sleeping laptop
-uv run python -m experiments.validate runs/ppo                  # choose the best checkpoint -> best.zip
+uv run python -m experiments.validate runs/ppo                  # choose the best checkpoints -> best*.zip
 uv run python -m experiments.evaluate runs/ppo/best.zip        # against the firmware, ~5 min
 uv run python -m experiments.view --maze 6 --policy runs/ppo/model.zip
 ```
@@ -112,8 +112,13 @@ caffeinate -i uv run python -m rl.train --steps 10000000 --name ppo-final
 ```
 
 After training, `experiments/validate.py` scores every checkpoint on the
-validation mazes (seeds 1000–1099, ~40 s a checkpoint) and copies the best
-to `best.zip`. Only that one is then scored on the test mazes 1–100:
+validation mazes (seeds 1000–1099, ~40 s a checkpoint); the five best by
+each choice then run 300 more (1100–1399), since checkpoints next to each
+other differ by about what chance moves on 100 mazes. It copies the best
+for safe and demon together to `best.zip`, and the best for each profile on
+its own to `best_safe.zip` and `best_demon.zip` (the robot chooses its
+profile at Start). About an hour for 40 checkpoints. Only those are then
+scored on the test mazes 1–100:
 `experiments/evaluate.py` runs it on all four evaluation sets (4 x 4 and
 mixed sizes, with the robot's values as measured and drawn), as the Python
 model and as the C network, and writes `evaluation.md` next to it. Choosing
