@@ -14,8 +14,10 @@ and seeds, so its table sets straight against the firmware's own
 'constant:SPEED,STEER', a fixed correction to the PID. Add --c to run it as the robot would: the integer
 network in C (rl/export.py, firmware/policy/policy.c).
 
-Maze seeds 1..N are the evaluation set: the reference score and every
-comparison use them. They are 4 x 4, or with --sizes each seed draws its
+Maze seeds 1..N are the evaluation (test) set: the reference score and every
+comparison use them. Seeds 1000..1099 are the validation set, only for
+choosing among a run's checkpoints (experiments/validate.py), so the test
+set never takes part in a choice. They are 4 x 4, or with --sizes each seed draws its
 own size in the range from the seed alone (size_for()), so the mixed-size
 set is the same for everyone too. With --randomise each seed also draws the
 robot's uncertain values (mazesim/params.py RANDOMISED) from the seed alone
@@ -42,7 +44,9 @@ from mazesim import sim
 from mazesim.params import G05, RobotParams, randomised
 
 PROFILES = {"safe": fw.PROFILE_SAFE, "demon": fw.PROFILE_DEMON, "super": fw.PROFILE_SUPER_DEMON}
-REFERENCE_MAZES = 100                 # evaluation set: maze seeds 1..100
+REFERENCE_MAZES = 100                 # evaluation (test) set: maze seeds 1..100
+VALIDATION_SEED_START = 1_000         # validation set: 1000..1099, to choose a checkpoint
+VALIDATION_MAZES = 100
 TRAIN_SEED_START = 100_000            # training mazes, never evaluated on
 COLS, ROWS = 4, 4
 MIXED_SIZES = "4x4-7x9"               # training and the mixed-size set: up to the largest buildable maze
@@ -116,10 +120,30 @@ def run_one(job: Job) -> dict:
             "time": r.time, "touches_search": r.touches_search, "touches_return": r.touches_return}
 
 
+def _progress(total: int):
+    """A progress line on a terminal (tqdm, the rl extra); None without."""
+    try:
+        from tqdm import tqdm
+    except ImportError:
+        return None
+    return tqdm(total=total, unit="run", disable=None, dynamic_ncols=True,
+                bar_format="{percentage:3.0f}% |{bar:20}| {n}/{total} runs  {remaining} left")
+
+
 def run_batch(jobs, workers=None) -> list:
+    """Every job's row, in the jobs' order, with a progress line on a terminal."""
+    jobs = list(jobs)
     fw.Firmware()                     # build the library once, before the workers load it
+    bar = _progress(len(jobs))
+    rows = []
     with Pool(workers or os.cpu_count()) as pool:
-        return pool.map(run_one, jobs, chunksize=1)
+        for row in pool.imap(run_one, jobs, chunksize=1):    # in order, as each one is done
+            rows.append(row)
+            if bar is not None:
+                bar.update()
+    if bar is not None:
+        bar.close()
+    return rows
 
 
 @dataclass(frozen=True)
