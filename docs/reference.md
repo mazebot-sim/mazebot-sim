@@ -16,16 +16,23 @@ uv run python -m experiments.batch --name reference
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 94/100 (94%) | 15.33 | 15.36 | 0.26 | lost 1, short 5 |
-| demon | 90/100 (90%) | 19.43 | 17.63 | 1.44 | lost 2, stuck 8 |
-| super | 70/100 (70%) | 19.00 | 17.54 | 2.12 | lost 12, short 12, stuck 6 |
+| safe | 99/100 (99%) | 15.22 | 15.31 | 0.26 | lost 1 |
+| demon | 90/100 (90%) | 19.42 | 17.59 | 1.44 | lost 2, stuck 8 |
+| super | 80/100 (80%) | 20.63 | 19.35 | 2.12 | lost 12, short 2, stuck 6 |
 
 Safe scores best: the faster profiles win time on the way back but lose more
 to wall touches (5 s each) than they win. Over the finished runs, the way
-back took 14.0 s (safe), 12.4 s (demon) and 9.1 s (super), and the touches
-cost 1.3 s, 7.1 s and 9.9 s; almost all of the faster profiles' touches
+back took 14.0 s (safe), 12.4 s (demon) and 10.4 s (super), and the touches
+cost 1.3 s, 7.1 s and 10.2 s; almost all of the faster profiles' touches
 are on the way back. Rerun after any change to the
 model or the firmware; the numbers are only comparable within one version.
+
+Since `firmware/patches/0002` (the finish line, 2026-12-12) the robot
+drives on until it is wholly past the line. Before it, the 4 × 4 set read
+safe 94, demon 90 and super 70 finished: most of the rest stopped `short`,
+a few millimetres to 2 cm before the line. No run that finished before is
+slower now, and about half are up to 0.6 s faster: they cross the line
+still driving instead of rolling out.
 
 ## Mixed sizes
 
@@ -42,13 +49,14 @@ uv run python -m experiments.batch --sizes 4x4-7x9 --name reference_mixed
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 88/100 (88%) | 38.02 | 32.86 | 1.86 | lost 3, short 5, stuck 4 |
-| demon | 84/100 (84%) | 49.10 | 42.09 | 4.67 | lost 3, short 2, stuck 11 |
-| super | 49/100 (49%) | 53.80 | 44.44 | 5.31 | lost 12, short 31, stuck 6 |
+| safe | 92/100 (92%) | 38.09 | 32.53 | 1.86 | lost 3, short 1, stuck 4 |
+| demon | 86/100 (86%) | 51.51 | 44.57 | 4.67 | lost 3, stuck 11 |
+| super | 75/100 (75%) | 64.02 | 59.38 | 5.31 | lost 12, short 5, stuck 8 |
 
 The larger mazes widen the gap: over the finished runs the way back took
-29.7 s (safe), 26.2 s (demon) and 25.7 s (super), and the touches cost
-8.3 s, 22.9 s and 28.1 s. Demon's touches cost almost as much as its whole
+29.7 s (safe), 27.7 s (demon) and 37.2 s (super), and the touches cost
+8.4 s, 23.8 s and 26.8 s. The means rose since the finish-line patch only
+because larger mazes, which take longer, now finish too. Demon's touches cost almost as much as its whole
 way back, so there is the most to win in larger mazes.
 
 ## Comparison track: safe gets stuck
@@ -75,7 +83,8 @@ run seeds 1–10 and demon finishes all 10. Looked into 2026-12-12:
   gets stuck as before, or the search then misses the object.
 - **How much it matters elsewhere:** little. On the mixed-size set a
   drift-free gyro changes safe's stuck runs from 4 to 1 and demon's from 11
-  to 12, and finishes no more runs (safe 88 → 86, demon 84 → 83).
+  to 12, and finishes no more runs (safe 88 → 86, demon 84 → 83; before the
+  finish-line patch).
 - **The simulator's share:** a robot pressed head on against a corner
   stays put, since contact never turns it. A real one would likely be
   turned aside and go on with a touch. So "stuck" here may be a touch on
@@ -97,17 +106,22 @@ uv run python -m experiments.batch --randomise --sizes 4x4-7x9 --name reference_
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 80/100 (80%) | 17.42 | 17.86 | 0.67 | short 18, stuck 1, timeout 1 |
-| demon | 90/100 (90%) | 20.74 | 19.04 | 1.85 | lost 2, short 2, stuck 5, timeout 1 |
-| super | 77/100 (77%) | 22.70 | 20.30 | 2.74 | lost 9, short 9, stuck 4, timeout 1 |
+| safe | 98/100 (98%) | 17.44 | 17.48 | 0.67 | stuck 1, timeout 1 |
+| demon | 92/100 (92%) | 21.23 | 19.41 | 1.85 | lost 2, stuck 5, timeout 1 |
+| super | 84/100 (84%) | 24.76 | 21.83 | 2.74 | lost 9, short 2, stuck 4, timeout 1 |
 
 Mixed sizes:
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 64/100 (64%) | 40.81 | 35.31 | 5.67 | lost 1, missed 1, short 19, stuck 12, timeout 3 |
-| demon | 70/100 (70%) | 51.68 | 47.08 | 6.90 | lost 3, missed 1, short 13, stuck 10, timeout 3 |
-| super | 46/100 (46%) | 59.93 | 48.23 | 7.78 | lost 7, missed 1, short 25, stuck 18, timeout 3 |
+| safe | 82/100 (82%) | 42.92 | 36.64 | 5.67 | lost 1, missed 1, short 1, stuck 12, timeout 3 |
+| demon | 83/100 (83%) | 59.33 | 50.63 | 6.90 | lost 3, missed 1, stuck 10, timeout 3 |
+| super | 66/100 (66%) | 74.49 | 64.62 | 7.78 | lost 7, missed 1, short 5, stuck 18, timeout 3 |
+
+Before the finish-line patch these read 80, 90 and 77 (4 × 4) and 64, 70
+and 46 (mixed) finished, a fifth of safe's attempts `short`: a robot a few
+per cent slower than the model stopped millimetres before the line. Below,
+"one value at a time" is from before the patch.
 
 What moves it most, one value drawn at a time on the 4 × 4 set (safe and
 demon finished, of 100; as measured 94 and 90):
@@ -118,5 +132,5 @@ demon finished, of 100; as measured 94 and 90):
 - The speed per PWM, the acceleration and the braking: 88–90 for safe,
   mostly `short`. The firmware counts the distance past the finish line
   from its own motor commands, so a robot slower than the model stops
-  before it is wholly over the line.
+  before it is wholly over the line. Fixed by `firmware/patches/0002`.
 - Everything else: within a few runs of the values as measured.

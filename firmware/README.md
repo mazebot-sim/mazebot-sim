@@ -71,6 +71,13 @@ patch.
   no opening, got lost and drove back to the goal, taking the T for the
   finish line. In 60 mazes per profile: safe finished 37 -> 57, demon
   35 -> 52, super demon 32 -> 44.
+- `0002-finish-line-to-rear.patch` (2026-12-12): `SM_LINE_TO_REAR_MM`
+  200 -> 300. The tape sensor is 24 cm ahead of the rear edge and the line
+  8 cm wide, so at 200 mm the run ended with the rear still on the line,
+  and only roll-out carried it over. With the robot's values drawn
+  (`--randomise`), a robot a few per cent slower stopped millimetres short:
+  safe finished 80 -> 98 of the 4 x 4 set, and no finished run got slower
+  (`docs/reference.md`).
 
 ## The learned policy
 

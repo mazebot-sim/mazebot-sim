@@ -86,9 +86,9 @@ class MazeEnvTest(unittest.TestCase):
         env.reset(options={"maze_seed": 1, "profile": "safe"})
         total, done = 0.0, False
         while not done:
-            _, reward, done, _, info = env.step(np.array([-0.53, 0.0]))       # PWM ~90: short
+            _, reward, done, _, info = env.step(np.array([-1.0, 1.0]))        # slow, hard left: stuck
             total += reward
-        self.assertEqual(info["outcome"], sim.SHORT)
+        self.assertEqual(info["outcome"], sim.STUCK)
         self.assertLess(total, -rl_env.FAIL_PENALTY)
         # The rest of the 10 minutes is charged too: failing early saves nothing.
         self.assertLess(total, -(rl_env.FAIL_PENALTY + sim.MAX_ATTEMPT - info["time"]))

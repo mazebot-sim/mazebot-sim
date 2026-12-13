@@ -1,0 +1,11 @@
+--- a/styrmodul/state_machine.h
++++ b/styrmodul/state_machine.h
+@@ -341,7 +341,7 @@
+  * single goal reading is kept for the next step (goal_pulse). The last
+  * stretch is driven at the profile's speed without slowing down. */
+ #ifndef SM_LINE_TO_REAR_MM
+-#define SM_LINE_TO_REAR_MM      200u
++#define SM_LINE_TO_REAR_MM      300u   /* tape sensor 24 cm ahead of the rear, line 8 cm wide */
+ #endif
+ #ifndef SM_LINE_ARM_MM
+ #define SM_LINE_ARM_MM          400u
