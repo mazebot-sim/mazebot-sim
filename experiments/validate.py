@@ -3,21 +3,29 @@
     uv run python -m experiments.validate runs/ppo-final
 
 Scores every saved policy of the run (checkpoints/ and model.zip), and the
-firmware for comparison, on the validation set: maze seeds 1000..1099,
+firmware for comparison, on the validation set: maze seeds from 1000 up,
 apart from both the training mazes and the evaluation (test) mazes 1..100.
 Each seed draws its own size (4x4-7x9) and the robot's uncertain values,
 as in training; safe and demon, the Python model.
 
-The best checkpoint is copied to best.zip, with its C network as
-best_policy_net.c. Only that one is then scored on the test mazes
-(experiments/evaluate.py): choosing among checkpoints by the test mazes
-would make their result look better than it is on mazes the policy has
-never seen.
+Two rounds. Every policy runs the first --mazes seeds (1000..1099). Neighbouring
+checkpoints differ by a few attempts in a hundred, about what chance moves
+on 100 mazes, so the --finalists best by each rank then run --confirm more
+seeds (1100..1399), and the choice is made among them on all of their
+seeds.
+
+Three choices, each with its C network: best.zip (safe and demon
+together), best_safe.zip and best_demon.zip (each profile on its own: the
+checkpoint that drives safe best is often not the one that drives demon
+best, and the robot chooses its profile at Start). Only these are then
+scored on the test mazes (experiments/evaluate.py): choosing among
+checkpoints by the test mazes would make their result look better than it
+is on mazes the policy has never seen.
 
 Rank: the mean score per attempt, a failed attempt counted as FAIL_SCORE
-seconds (lower is better), so finishing and speed both count. Results go to
-validation.csv (one row per policy, kept between calls, so a policy is
-scored once) and validation.md.
+seconds (lower is better), so finishing and speed both count. Every run is
+kept in validation_runs.csv, so a policy is never run twice on a seed;
+validation.csv (one row per policy) and validation.md are written anew.
 """
 from __future__ import annotations
 
@@ -34,17 +42,23 @@ from experiments import batch
 
 FAIL_SCORE = 120.0          # s: twice a slow finished attempt on the largest mazes (~60 s)
 PROFILES = ["safe", "demon"]
-FIELDS = ["policy", "steps", "rank_score", "finished", "mean_score", "touches_per_run"]
+CHOICES = [("best", PROFILES), ("best_safe", ["safe"]), ("best_demon", ["demon"])]
+FINALISTS = 5               # per choice, to the second round
+CONFIRM_MAZES = 300         # more seeds per profile for the finalists
+FIELDS = ["policy", "steps", "mazes", "rank_score", "rank_safe", "rank_demon", "finished",
+          "mean_score", "touches_per_run"]
+RUN_FIELDS = ["policy", "profile", "maze_seed", "outcome", "score", "touches_search", "touches_return"]
 
 
 def seeds(n: int = batch.VALIDATION_MAZES) -> range:
     return range(batch.VALIDATION_SEED_START, batch.VALIDATION_SEED_START + n)
 
 
-def jobs(policy: str | None, n: int = batch.VALIDATION_MAZES) -> list:
+def jobs(policy: str | None, n: int = batch.VALIDATION_MAZES, skip=frozenset()) -> list:
+    """Every (profile, seed) of the first n validation seeds, but those in skip."""
     sizes = batch.parse_sizes(batch.MIXED_SIZES)
     return [batch.Job(profile, s, *batch.size_for(s, sizes), policy, False, True)
-            for profile in PROFILES for s in seeds(n)]
+            for profile in PROFILES for s in seeds(n) if (profile, s) not in skip]
 
 
 def rank_score(rows) -> float:
@@ -53,10 +67,29 @@ def rank_score(rows) -> float:
 
 def summary(name: str, steps: int, rows) -> dict:
     s = batch.summarise(rows)
-    return {"policy": name, "steps": steps, "rank_score": round(rank_score(rows), 3),
-            "finished": round(s.finished_share, 3),
-            "mean_score": round(s.mean_score, 3) if s.mean_score is not None else "",
-            "touches_per_run": round(s.touches_per_run, 3)}
+    out = {"policy": name, "steps": steps, "mazes": len(rows) // len(PROFILES),
+           "rank_score": round(rank_score(rows), 3)}
+    for profile in PROFILES:
+        out[f"rank_{profile}"] = round(rank_score([r for r in rows if r["profile"] == profile]), 3)
+    out.update({"finished": round(s.finished_share, 3),
+                "mean_score": round(s.mean_score, 3) if s.mean_score is not None else "",
+                "touches_per_run": round(s.touches_per_run, 3)})
+    return out
+
+
+def finalists(results: list[dict], n: int = FINALISTS) -> list[str]:
+    """The n best policies by each choice's rank, without the firmware."""
+    chosen = []
+    for _, profiles in CHOICES:
+        key = rank_key(profiles)
+        for r in sorted(results, key=lambda r: float(r[key]))[:n]:
+            if r["policy"] not in chosen:
+                chosen.append(r["policy"])
+    return chosen
+
+
+def rank_key(profiles) -> str:
+    return "rank_score" if len(profiles) > 1 else f"rank_{profiles[0]}"
 
 
 def policies(run: str) -> list[tuple[str, int]]:
@@ -73,19 +106,49 @@ def policies(run: str) -> list[tuple[str, int]]:
     return sorted(found, key=lambda f: (f[1], f[0]))
 
 
-def _read(path: str) -> dict:
-    if not os.path.exists(path):
-        return {}
-    with open(path) as f:
-        return {r["policy"]: r for r in csv.DictReader(f)}
+def read_runs(path: str) -> dict:
+    """{policy: {(profile, seed): row}} from validation_runs.csv."""
+    runs = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            for r in csv.DictReader(f):
+                row = {"profile": r["profile"], "maze_seed": int(r["maze_seed"]), "outcome": r["outcome"],
+                       "score": float(r["score"]) if r["score"] else None,
+                       "touches_search": int(r["touches_search"]), "touches_return": int(r["touches_return"])}
+                runs.setdefault(r["policy"], {})[(row["profile"], row["maze_seed"])] = row
+    return runs
+
+
+def write_runs(path: str, runs: dict):
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=RUN_FIELDS, extrasaction="ignore")
+        w.writeheader()
+        for name, rows in runs.items():
+            for key in sorted(rows):
+                w.writerow({"policy": name, **rows[key]})
+
+
+def score(todo, n: int, runs: dict, workers=None):
+    """Runs every (name, path) of todo on the first n seeds it has not run yet, into runs."""
+    planned = []
+    for name, path in todo:
+        done = runs.get(name, {})
+        planned += [(name, job) for job in jobs(path, n, skip=done.keys())]
+    if not planned:
+        return
+    rows = batch.run_batch([j for _, j in planned], workers)
+    for (name, _), r in zip(planned, rows, strict=True):
+        runs.setdefault(name, {})[(r["profile"], r["maze_seed"])] = r
 
 
 def table(results: list[dict]) -> str:
-    lines = ["| Policy | Steps | Rank score (s) | Finished | Mean score, finished (s) | Touches per run |",
-             "|---|---|---|---|---|---|"]
+    lines = [("| Policy | Steps | Mazes | Rank score (s) | Safe | Demon | Finished | "
+              "Mean score, finished (s) | Touches per run |"),
+             "|---|---|---|---|---|---|---|---|---|"]
     for r in results:
         mean = f"{float(r['mean_score']):.2f}" if r["mean_score"] not in ("", None) else "-"
-        lines.append(f"| {r['policy']} | {r['steps']} | {float(r['rank_score']):.2f} | "
+        lines.append(f"| {r['policy']} | {r['steps']} | {r['mazes']} | {float(r['rank_score']):.2f} | "
+                     f"{float(r['rank_safe']):.2f} | {float(r['rank_demon']):.2f} | "
                      f"{float(r['finished']):.0%} | {mean} | {float(r['touches_per_run']):.2f} |")
     return "\n".join(lines)
 
@@ -93,44 +156,70 @@ def table(results: list[dict]) -> str:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("run", help="a training run's folder, e.g. runs/ppo-final")
-    ap.add_argument("--mazes", type=int, default=batch.VALIDATION_MAZES, help="validation mazes per profile")
+    ap.add_argument("--mazes", type=int, default=batch.VALIDATION_MAZES,
+                    help="validation mazes per profile, every policy")
+    ap.add_argument("--finalists", type=int, default=FINALISTS, help="best per choice to the second round")
+    ap.add_argument("--confirm", type=int, default=CONFIRM_MAZES,
+                    help="more validation mazes per profile for the finalists (0: one round)")
     ap.add_argument("--workers", type=int, default=None)
     args = ap.parse_args(argv)
 
     start = time.time()
-    csv_path = os.path.join(args.run, "validation.csv")
-    done = _read(csv_path)
-    todo = [("firmware", None, 0)] + [(os.path.relpath(p, args.run), p, steps) for p, steps in policies(args.run)]
-    if not todo[1:]:
+    runs_path = os.path.join(args.run, "validation_runs.csv")
+    runs = read_runs(runs_path)
+    found = policies(args.run)
+    if not found:
         raise SystemExit(f"no saved policy in {args.run}")
-    fresh = [(name, path, steps) for name, path, steps in todo if name not in done]
-    if fresh:
-        planned = [(name, steps, job) for name, path, steps in fresh for job in jobs(path, args.mazes)]
-        rows = batch.run_batch([j for _, _, j in planned], args.workers)
-        for name, path, steps in fresh:
-            mine = [r for (n, _, _), r in zip(planned, rows, strict=True) if n == name]
-            done[name] = summary(name, steps, mine)
-            print(f"{name:40s} rank score {done[name]['rank_score']:7.2f}")
-    results = [done[name] for name, _, _ in todo]
-    with open(csv_path, "w", newline="") as f:
+    paths = {"firmware": None} | {os.path.relpath(p, args.run): p for p, _ in found}
+    steps = {"firmware": 0} | {os.path.relpath(p, args.run): s for p, s in found}
+    first = seeds(args.mazes)
+
+    def results(names, n):
+        return [summary(name, steps[name],
+                        [r for k, r in runs[name].items() if k[1] in range(first.start, first.start + n)])
+                for name in names]
+
+    score(list(paths.items()), args.mazes, runs, args.workers)
+    write_runs(runs_path, runs)
+    final = finalists(results(list(paths)[1:], args.mazes), args.finalists)
+    total = args.mazes + args.confirm
+    if args.confirm > 0:
+        print(f"second round, {args.confirm} more mazes: {', '.join(final)}")
+        score([("firmware", None)] + [(name, paths[name]) for name in final], total, runs, args.workers)
+        write_runs(runs_path, runs)
+
+    long = {r["policy"]: r for r in results(["firmware", *final], total)}
+    short = results(list(paths), args.mazes)
+    shown = [long.get(r["policy"], r) for r in short]
+    with open(os.path.join(args.run, "validation.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=FIELDS)
         w.writeheader()
-        w.writerows(results)
+        w.writerows(shown)
 
-    best = min(results[1:], key=lambda r: float(r["rank_score"]))
-    shutil.copy(os.path.join(args.run, best["policy"]), os.path.join(args.run, "best.zip"))
     from rl import env as rl_env
     from rl import export
-    export.write(rl_env.load(os.path.join(args.run, "best.zip")), os.path.join(args.run, "best_policy_net.c"),
-                 source=best["policy"])
-    text = table(results)
+    chosen = []
+    for out, profiles in CHOICES:
+        key = rank_key(profiles)
+        best = min((long[name] for name in final), key=lambda r: float(r[key]))
+        shutil.copy(os.path.join(args.run, best["policy"]), os.path.join(args.run, f"{out}.zip"))
+        export.write(rl_env.load(os.path.join(args.run, f"{out}.zip")),
+                     os.path.join(args.run, f"{out}_policy_net.c"), source=best["policy"])
+        fw = float(long["firmware"][key])
+        chosen.append(f"{out}.zip: {best['policy']}, {float(best[key]):.2f} s (firmware {fw:.2f} s)")
+
+    text = table(shown)
+    rounds = (f"maze seeds {first.start}-{first.start + args.mazes - 1}; the finalists and the firmware "
+              f"also {first.start + args.mazes}-{first.start + total - 1}") if args.confirm > 0 else \
+             f"maze seeds {first.start}-{first.start + args.mazes - 1}"
     with open(os.path.join(args.run, "validation.md"), "w") as f:
-        f.write(f"Validation of {args.run}, {time.strftime('%Y-%m-%d')}: maze seeds "
-                f"{seeds(args.mazes).start}-{seeds(args.mazes).stop - 1}, mixed sizes, the robot's values "
-                f"drawn, safe and demon (experiments/validate.py). A failed attempt counts "
-                f"{FAIL_SCORE:.0f} s.\n\n{text}\n\nBest: {best['policy']} -> best.zip\n")
-    print(f"\n{text}\n\nbest: {best['policy']} ({float(best['rank_score']):.2f} s) -> {args.run}/best.zip")
-    print(f"{time.time() - start:.0f} s; next: python -m experiments.evaluate {args.run}/best.zip")
+        f.write(f"Validation of {args.run}, {time.strftime('%Y-%m-%d')}: {rounds}, mixed sizes, the "
+                f"robot's values drawn, safe and demon (experiments/validate.py). Rank: mean score per "
+                f"attempt, a failed attempt counts {FAIL_SCORE:.0f} s.\n\n{text}\n\n"
+                + "\n".join(f"- {c}" for c in chosen) + "\n")
+    print(f"\n{text}\n\n" + "\n".join(chosen))
+    print(f"{time.time() - start:.0f} s; next: python -m experiments.evaluate {args.run}/best.zip "
+          f"(and best_safe.zip, best_demon.zip)")
 
 
 if __name__ == "__main__":

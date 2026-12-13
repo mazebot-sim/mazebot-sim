@@ -15,7 +15,7 @@ and seeds, so its table sets straight against the firmware's own
 network in C (rl/export.py, firmware/policy/policy.c).
 
 Maze seeds 1..N are the evaluation (test) set: the reference score and every
-comparison use them. Seeds 1000..1099 are the validation set, only for
+comparison use them. Seeds 1000..1399 are the validation set, only for
 choosing among a run's checkpoints (experiments/validate.py), so the test
 set never takes part in a choice. They are 4 x 4, or with --sizes each seed draws its
 own size in the range from the seed alone (size_for()), so the mixed-size
@@ -45,7 +45,7 @@ from mazesim.params import G05, RobotParams, randomised
 
 PROFILES = {"safe": fw.PROFILE_SAFE, "demon": fw.PROFILE_DEMON, "super": fw.PROFILE_SUPER_DEMON}
 REFERENCE_MAZES = 100                 # evaluation (test) set: maze seeds 1..100
-VALIDATION_SEED_START = 1_000         # validation set: 1000..1099, to choose a checkpoint
+VALIDATION_SEED_START = 1_000         # validation set: 1000 up (validate.py), to choose a checkpoint
 VALIDATION_MAZES = 100
 TRAIN_SEED_START = 100_000            # training mazes, never evaluated on
 COLS, ROWS = 4, 4
