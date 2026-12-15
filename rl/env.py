@@ -35,10 +35,10 @@ by the same C code that would run there (policy_observe()), Q12 / 4096:
 Reward, the competition's score with the sign turned (docs/decisions.md):
 minus the timed way back in seconds, minus 5 for every wall touch over the
 whole attempt, minus SEARCH_TIME_WEIGHT per second of search. An attempt
-that does not finish costs as if the clock had run on to the attempt's
-limit (10 minutes), plus FAIL_PENALTY: failing is then never cheaper than
-finishing, and failing early never cheaper than failing late, so the policy
-cannot learn to crash to cut a bad attempt short. A finished episode's
+that does not finish costs FAIL_SCORE in all, as validation ranks it
+(experiments/validate.py), or FAIL_PENALTY more than it had cost so far if
+that is more: failing early is never cheaper than failing late, so the
+policy cannot learn to crash to cut a bad attempt short. A finished episode's
 reward is -(score + SEARCH_TIME_WEIGHT * search time), the search counted
 from the first policy step (reset()'s info["t"]).
 """
@@ -61,7 +61,13 @@ PWM_MAX = 255
 PID_OUTPUT_LIMIT = 127        # policy.h POLICY_STEER_MAX, styrmodul/pid.h: the PID's largest steering
 SPEED_MAX = 128               # policy.h POLICY_SPEED_MAX: speed 1.0 adds this to both sides
 SEARCH_TIME_WEIGHT = 0.05     # per second of search: not scored, only kept from crawling
-FAIL_PENALTY = 100.0          # an attempt that does not finish, worse than any finished score
+# An attempt that does not finish costs FAIL_SCORE in all, at least FAIL_PENALTY
+# more than it had cost. Until 2026-12-14 it cost the rest of the 10 minutes
+# plus 100, about 650 s: 97 % of the spread of the returns came from the few
+# failures, mostly the firmware's own (stuck while searching), and the
+# seconds a policy saves were lost in it (docs/decisions.md).
+FAIL_SCORE = 120.0            # s, as experiments/validate.py FAIL_SCORE
+FAIL_PENALTY = 20.0           # s: failing is never cheaper than going on
 TRAIN_SEEDS = 10_000_000      # training mazes: TRAIN_SEED_START + 0..TRAIN_SEEDS-1
 NO_WALL = 2.0                 # m: the observation for "nothing in range"
 OBS_SIZE = fw.POLICY_OBS
@@ -137,6 +143,7 @@ class MazeEnv(gym.Env):
                 if "maze_seed" in options:
                     raise RuntimeError(f"maze {self.maze_seed}: no corridor for the policy") from None
         self._decision = decision
+        self._return = 0.0           # the rewards of this episode so far
         info = self._info()
         info["t"] = decision.t       # the search before the first policy step is not in any reward
         return self._obs(decision), info
@@ -149,6 +156,7 @@ class MazeEnv(gym.Env):
             self._steps = None
             return self._end(prev, done.value)
         reward = self._reward(prev, decision.t, decision.touches, decision.t_lift)
+        self._return += reward
         self._decision = decision
         return self._obs(decision), reward, False, False, self._info()
 
@@ -170,8 +178,8 @@ class MazeEnv(gym.Env):
         t_lift = sim.START_AT + result.search_time if result.search_time is not None else None
         reward = self._reward(prev, t_end, result.touches_search + result.touches_return, t_lift)
         if result.outcome != sim.FINISHED:
-            # As if the clock ran on to the limit: no gain in failing early.
-            reward -= FAIL_PENALTY + max(0.0, sim.START_AT + self.max_attempt - t_end)
+            cost = -(self._return + reward)          # what the attempt has cost so far
+            reward -= max(FAIL_SCORE - cost, FAIL_PENALTY)
         info = self._info()
         info.update(outcome=result.outcome, score=result.score, timed=result.timed, time=result.time,
                     search_time=result.search_time, touches_search=result.touches_search,

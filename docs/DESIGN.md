@@ -234,8 +234,9 @@ traces; `--save run.mp4` writes a video instead.
   `sim.attempt()` is `sim.run()` as a generator, so the environment can
   hand each step's action in. Reward: the competition score, the timed way
   back plus 5 s per wall touch over the whole attempt, with a small weight
-  on the search time; an attempt that does not finish costs the rest of the
-  10 minutes plus a penalty, so failing early never pays (`rl/env.py`).
+  on the search time; an attempt that does not finish costs 120 s in all,
+  as validation ranks it, and at least 20 s more than it had cost, so
+  failing early never pays (`rl/env.py`).
   Training (`rl/train.py`): Stable-Baselines3 PPO on the CPU, one
   environment per core, rewards scaled while training only. Each run
   folder keeps a `config.json` (settings, commit, one entry per session),
