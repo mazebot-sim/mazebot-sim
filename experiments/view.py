@@ -50,6 +50,9 @@ TRAIL = "#1565c0"            # searching
 RETURN = "#c62828"           # the timed way back
 TOUCH = "#f57c00"
 RAY = "#2e7d32"
+THEMES = {"light": ("white", "black"),          # background, titles and captions
+          "dark": ("#0d1117", "#e6edf3")}       # GitHub's dark page, so a README shows no box
+INK = THEMES["light"][1]
 
 
 def robot_sprite(p: RobotParams = G05):
@@ -154,7 +157,7 @@ class Panel:
     """One run drawn in one axes: the maze, the robot, its rays, its path."""
 
     def __init__(self, ax, maze: mz.Maze, result: sim.RunResult, title: str, start: int,
-                 p: RobotParams = G05):
+                 p: RobotParams = G05, ink: str = INK):
         from matplotlib.patches import FancyBboxPatch, Rectangle
 
         self.ax, self.maze, self.result, self.p = ax, maze, result, p
@@ -170,7 +173,7 @@ class Panel:
         ax.set_xlim(min(xs) - 0.05, max(xs) + 0.05)
         ax.set_ylim(min(ys) - 0.05, max(ys) + 0.05)
         ax.axis("off")
-        ax.set_title(title, fontsize=14, fontweight="bold")
+        ax.set_title(title, fontsize=14, fontweight="bold", color=ink)
         w = maze.cell
         ax.add_patch(Rectangle((0, 0), maze.cols * w, maze.rows * w, color=FLOOR, zorder=0))
         (ec, _), stub = maze.entrance, mz.ENTRANCE_STUB                    # outside the entrance
@@ -201,7 +204,8 @@ class Panel:
         self.hits = ax.scatter([], [], s=90, facecolors="none", edgecolors=TOUCH, linewidths=2,
                                zorder=6)
         box = ax.get_position()
-        self.text = ax.figure.text(box.x0, 0.02, "", family="monospace", fontsize=9, va="bottom")
+        self.text = ax.figure.text(box.x0, 0.02, "", family="monospace", fontsize=9, va="bottom",
+                                     color=ink)
 
     def frame_at(self, k: int, stride: int) -> int:
         """The frame shown at tick k: stride frames a tick from the start,
@@ -244,7 +248,7 @@ class Viewer:
     start frame, so two runs' ways back line up with --start lift."""
 
     def __init__(self, maze: mz.Maze, results, titles, start=0, speed: float = 1.0,
-                 p: RobotParams = G05, fps: int = FPS):
+                 p: RobotParams = G05, fps: int = FPS, theme: str = "light"):
         import matplotlib.pyplot as plt
 
         if isinstance(results, sim.RunResult):
@@ -254,9 +258,10 @@ class Viewer:
         self.stride = max(1, round(speed / (fps * fw.CTRL_PERIOD)))
         self.fig, axes = plt.subplots(1, len(results), figsize=(6.4 * len(results), 7.2),
                                       squeeze=False)
-        self.fig.patch.set_facecolor("white")
+        background, ink = THEMES[theme]
+        self.fig.patch.set_facecolor(background)
         self.fig.subplots_adjust(left=0.02, right=0.98, top=0.94, bottom=0.14, wspace=0.05)
-        self.panels = [Panel(ax, maze, r, t, s, p)
+        self.panels = [Panel(ax, maze, r, t, s, p, ink)
                        for ax, r, t, s in zip(axes[0], results, titles, starts, strict=True)]
         longest = max(len(pn.frames) - 1 - pn.start for pn in self.panels)
         ticks = -(-longest // self.stride) + 1                # the last tick shows every last frame
@@ -303,7 +308,8 @@ class Viewer:
 
 def content_box(path: str, every: int = 10, pad: int = 8) -> tuple[int, int, int, int]:
     """The smallest box (left, top, right, bottom) holding everything not
-    white in any of every-th frame of a GIF, pad pixels wider."""
+    background (the colour of the top left pixel) in any of every-th frame
+    of a GIF, pad pixels wider."""
     from PIL import Image, ImageChops, ImageSequence
     im = Image.open(path)
     box = None
@@ -311,7 +317,7 @@ def content_box(path: str, every: int = 10, pad: int = 8) -> tuple[int, int, int
         if k % every and k != im.n_frames - 1:
             continue
         rgb = frame.convert("RGB")
-        b = ImageChops.difference(rgb, Image.new("RGB", rgb.size, "white")).getbbox()
+        b = ImageChops.difference(rgb, Image.new("RGB", rgb.size, rgb.getpixel((0, 0)))).getbbox()
         if b:
             box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]),
                                          max(box[2], b[2]), max(box[3], b[3]))
@@ -362,6 +368,8 @@ def main(argv=None):
     ap.add_argument("--width", type=int, help="width of a saved file in pixels")
     ap.add_argument("--hold", type=float, default=4.0,
                     help="seconds a saved file shows the result before it starts over")
+    ap.add_argument("--theme", choices=sorted(THEMES), default="light",
+                    help="dark: light text on GitHub's dark page colour")
     ap.add_argument("--titles", nargs="+", metavar="TITLE",
                     help="a title over each run in place of maze, profile and driver")
     ap.add_argument("--policy", help="a trained model (.zip) or 'constant:SPEED,STEER' "
@@ -392,7 +400,7 @@ def main(argv=None):
             ap.error(f"--titles needs {len(runs)} titles, one per run")
         titles = args.titles
     starts = [first_frame(r, args.start) for r in results]
-    viewer = Viewer(maze, results, titles, starts, args.speed, fps=args.fps)
+    viewer = Viewer(maze, results, titles, starts, args.speed, fps=args.fps, theme=args.theme)
     if args.save:
         viewer.save(args.save, args.width, args.hold)
         for (r, label) in runs:

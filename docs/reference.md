@@ -218,3 +218,7 @@ uv run python -m experiments.view val:1280 --profile demon --speed 2 --fps 20 --
     "runs/test_track/after_fixed_firmware_+_policy-val-1280-demon.json.gz" \
     --save docs/images/before-after.gif
 ```
+
+The same with `--theme dark --save docs/images/before-after-dark.gif` makes
+the GIF for dark pages; `results_chart` writes `results-dark.png` beside
+`results.png`. The README picks them by the reader's theme (`<picture>`).

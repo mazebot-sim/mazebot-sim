@@ -7,7 +7,10 @@ and to train a neural network that drives the corridors in integer
 arithmetic on an 8-bit microcontroller.**
 
 <p align="center">
-  <img src="docs/images/before-after.gif" alt="A whole attempt on a 6 x 6 maze: before (left), and after the firmware fixes and the AI training (right)" width="800">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/before-after-dark.gif">
+    <img src="docs/images/before-after.gif" alt="A whole attempt on a 6 x 6 maze: before (left), and after the firmware fixes and the AI training (right)" width="800">
+  </picture>
 </p>
 
 *One whole attempt on a 6 × 6 maze, twice real time: the search (blue),
@@ -208,7 +211,10 @@ point cannot simply be copied onto an ATmega1284P. That set hard limits:
 ## Results
 
 <p align="center">
-  <img src="docs/images/results.png" alt="Bar charts of score per attempt, wall touches, attempts finished and way-back time for each firmware fix and the learned policy" width="900">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/results-dark.png">
+    <img src="docs/images/results.png" alt="Bar charts of score per attempt, wall touches, attempts finished and way-back time for each firmware fix and the learned policy" width="900">
+  </picture>
 </p>
 
 Each bar adds one change to the one above it, on the same 200 attempts
@@ -260,51 +266,18 @@ Python 3.12, with only the standard library in the simulator core; C99 for
 the firmware and the policy; Gymnasium and Stable-Baselines3 for the
 learning; matplotlib for the viewer; uv for the environment; unittest and
 ruff in CI on GitHub. About 4 300 lines of Python and C besides the
-robot's own code, and 155 tests.
+robot's own code, and 156 tests.
 
 ## Run it yourself
 
-You need [uv](https://docs.astral.sh/uv/) and a C compiler (`cc`); the
-firmware library is built on first use.
-
 ```
 uv sync --extra rl --extra viz
-```
-
-**Watch the robot.** A maze is named by its set and number: `test:1` to
-`test:100`, `val:1000` to `val:1399`, or a hand-built track such as
-`track:demo`.
-
-```
-uv run python -m experiments.view                                   # track:demo, the firmware alone
 uv run python -m experiments.view val:1280 --profile demon --start lift
 ```
 
-Space pauses, the right arrow steps one frame. `--speed 2` plays twice as
-fast, and `--compare firmware model.zip` puts two drivers side by side.
-
-**Score many attempts.**
-
-```
-uv run python -m experiments.batch test --profiles safe,demon          # 200 attempts, about 30 s
-uv run python -m experiments.batch test --profiles demon --policy runs/ppo/best_demon.zip
-```
-
-**Train a policy.**
-
-```
-uv run python -m rl.train --steps 7500000 --name ppo      # about an hour on ten cores
-uv run python -m experiments.validate runs/ppo            # choose the checkpoint
-uv run python -m experiments.evaluate runs/ppo/best.zip   # score it on the test mazes
-```
-
-**Run the tests.**
-
-```
-uv run python -m unittest discover -s tests -t .
-```
-
-How the parts fit together, every decision and every measurement are in
+How to watch the robot, score many attempts, try a firmware change and
+train a policy is in [`docs/USAGE.md`](docs/USAGE.md). How the parts fit
+together, every decision and every measurement are in
 [`docs/DESIGN.md`](docs/DESIGN.md), [`docs/decisions.md`](docs/decisions.md)
 and [`data/README.md`](data/README.md).
 

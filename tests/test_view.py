@@ -113,6 +113,7 @@ class TestViewer(unittest.TestCase):
                 path = os.path.join(d, f"run{hold}.gif")
                 view.main(["test:1", "--size", "4x4", "--measured", "--fps", "5", "--width", "300",
                            "--start", "lift", "--speed", "40", "--hold", str(hold),
+                           "--theme", "dark" if hold else "light",
                            "--titles", "Before", "After", "--compare", "firmware", "firmware",
                            "--save", path])
                 im = Image.open(path)                 # equal frames are merged into one
