@@ -171,3 +171,50 @@ and their mean score, mixed sizes; as measured 92 % 38.1 s and 86 % 51.5 s):
 - Everything else within a few attempts of the values as measured, which
   is the spread of a chaotic run; `reverse_speed_gain`, `ir_lost_angle_deg`
   and `tape_low` changed no attempt at all and are no longer drawn.
+
+## README results
+
+The README's chart and table (2026-12-16): the test mazes, values drawn,
+safe and demon, each firmware patch from 0004 on switched on in turn, then
+the learned policy (`runs/steady`, the checkpoint chosen per profile).
+
+```
+H="-DSM_WALL_HEADING_MM=0u"; R="-DSM_ROTATE_180_SIDE_CM=100"
+T="-DSM_TURN_SPEED=100u -DSM_TURN_MAX_SPEED=145u"
+P="-DSM_KP_REF_SPEED=130u -DSM_HEADING_DAMP_DDEG_PER_STEP=3 -DSM_RETURN_FRONT_STOP_CM=18u"
+MAZEFW_DEFS="$H $R $T $P" uv run python -m experiments.batch test --profiles safe,demon --name readme_s0
+MAZEFW_DEFS="$R $T $P" uv run python -m experiments.batch test --profiles safe,demon --name readme_s1
+MAZEFW_DEFS="$T $P" uv run python -m experiments.batch test --profiles safe,demon --name readme_s2
+MAZEFW_DEFS="$P" uv run python -m experiments.batch test --profiles safe,demon --name readme_s3
+make -C firmware -s DEFS=
+uv run python -m experiments.batch test --profiles safe,demon --name readme_s4
+uv run python -m experiments.batch test --profiles safe --name readme_ai_safe \
+    --policy runs/steady/checkpoints/model_1875000_steps.zip
+uv run python -m experiments.batch test --profiles demon --name readme_ai_demon \
+    --policy runs/steady/checkpoints/model_4875000_steps.zip
+uv run python -m experiments.results_chart docs/images/results.png
+```
+
+| | Score per attempt | Finished | Touches per finished | Way back |
+|---|---|---|---|---|
+| Firmware as written | 45.8 s | 90 % | 2.03 | 27.3 s |
+| + 0004 heading from the walls | 39.1 s | 94 % | 1.26 | 27.2 s |
+| + 0005 180 towards the room | 36.6 s | 94 % | 0.80 | 26.9 s |
+| + 0006 faster turns | 32.8 s | 96 % | 0.72 | 25.1 s |
+| + 0007 steadier corridor PID | 28.9 s | 98 % | 0.29 | 25.6 s |
+| + learned policy | 28.7 s | 98 % | 0.36 | 25.1 s |
+
+The GIF (`docs/images/before-after.gif`) sets the firmware and simulator
+as pushed before this work (`origin/main` at 38448bd, run in its own
+worktree and saved with `experiments.runfile`) against the fixed firmware
+with `runs/steady/best_demon.zip`, on `val:1280` in demon:
+
+```
+uv run python -m experiments.test_track --maze val:1280 --profiles demon \
+    --policy runs/steady/best_demon.zip --label "after: fixed firmware + policy"
+uv run python -m experiments.view val:1280 --profile demon --speed 2 --fps 20 --hold 4 \
+    --width 1600 --titles "Before" "After fixes and AI training" \
+    --compare runs/test_track/pushed_main-val-1280-demon.json.gz \
+    "runs/test_track/after_fixed_firmware_+_policy-val-1280-demon.json.gz" \
+    --save docs/images/before-after.gif
+```

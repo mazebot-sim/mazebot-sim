@@ -284,7 +284,7 @@ firmware/
   patches/      fixes not yet in the course repository, applied when building
   Makefile, update.sh, README.md
 experiments/    drive_path.py, batch.py, view.py, test_track.py, runfile.py,
-                validate.py, evaluate.py (exist)
+                validate.py, evaluate.py, results_chart.py (exist)
 rl/             env.py, train.py: Gymnasium environment and training (milestone 4)
 data/           measurements (see data/README.md)
 runs/           output, ignored by git
