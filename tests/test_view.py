@@ -79,6 +79,16 @@ class TestViewer(unittest.TestCase):
             v.save(path)
             self.assertGreater(os.path.getsize(path), 1000)
 
+    def test_content_box_leaves_out_the_white_margin(self):
+        from PIL import Image
+        frames = [Image.new("RGB", (100, 60), "white") for _ in range(3)]
+        frames[0].paste((0, 0, 0), (20, 10, 30, 20))
+        frames[2].paste((200, 0, 0), (60, 30, 70, 50))
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "a.gif")
+            frames[0].save(path, save_all=True, append_images=frames[1:])
+            self.assertEqual(view.content_box(path, every=1, pad=2), (18, 8, 72, 52))
+
 
     def test_main_with_a_policy(self):
         import matplotlib
@@ -89,9 +99,28 @@ class TestViewer(unittest.TestCase):
             self.skipTest("needs the gym extra")
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "run.gif")
-            view.main(["--maze", "1", "--policy", "constant:0.5,0", "--start", "lift",
+            view.main(["test:1", "--size", "4x4", "--measured", "--fps", "5", "--width", "400", "--policy", "constant:0.5,0", "--start", "lift",
                        "--speed", "20", "--save", path])
             self.assertGreater(os.path.getsize(path), 1000)
+
+    def test_titles_and_hold(self):
+        import matplotlib
+        matplotlib.use("Agg")
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as d:
+            frames = {}
+            for hold in (0, 1):
+                path = os.path.join(d, f"run{hold}.gif")
+                view.main(["test:1", "--size", "4x4", "--measured", "--fps", "5", "--width", "300",
+                           "--start", "lift", "--speed", "40", "--hold", str(hold),
+                           "--titles", "Before", "After", "--compare", "firmware", "firmware",
+                           "--save", path])
+                im = Image.open(path)                 # equal frames are merged into one
+                frames[hold] = sum(im.seek(k) or im.info["duration"] for k in range(im.n_frames))
+            with self.assertRaises(SystemExit):
+                view.main(["test:1", "--titles", "One", "--compare", "firmware", "firmware",
+                           "--save", os.path.join(d, "x.gif")])
+        self.assertAlmostEqual(frames[1] - frames[0], 1000, delta=50)  # ms
 
     def test_caption_says_when_the_policy_drives(self):
         r = sim.run(mz.generate(4, 4, seed=1), seed=1, trace=True, policy=lambda d: (120, 120))

@@ -78,7 +78,7 @@ class TestTrain(unittest.TestCase):
             with self.assertRaises(SystemExit):                  # a new run never overwrites one
                 in_dir(tmp, lambda: train.main(["--steps", "1024", "--envs", "1", "--name", "t"]))
 
-            row = batch.run_one(batch.Job("demon", 2, policy=os.path.join(out, "model.zip")))
+            row = batch.run_one(batch.Job("demon", "test:2", size="4x4", policy=os.path.join(out, "model.zip")))
             from experiments import validate
             validate.main([out, "--mazes", "1", "--confirm", "1", "--finalists", "1"])
             with open(os.path.join(out, "validation.csv")) as f:

@@ -192,7 +192,10 @@ and animates it (matplotlib): the maze, the robot outline, the sensor rays,
 the firmware state and the path, with pause and step. A run is fully decided
 by its maze seed, run seed and parameters, so anything from a batch, a
 tuning result or a trained policy can be replayed exactly without saving
-traces; `--save run.mp4` writes a video instead.
+traces; `--save run.mp4` writes a video instead. A saved GIF is cropped
+to what is drawn and compressed with gifsicle when it is installed
+(`brew install gifsicle`); `--fps` and `--width` trade smoothness and
+sharpness for size.
 
 ## Validation (dropped 2026-12-12: nothing is filmed or logged)
 
@@ -208,8 +211,14 @@ traces; `--save run.mp4` writes a video instead.
 
 ## Many runs (milestones 3 and 4)
 
-- **Batch** (`experiments/batch.py`): the same N mazes and seeds for every
-  comparison, one process per core, results to `runs/` as CSV. Output: share
+- **Mazes by name** (`mazesim/mazes.py`): `test:N` (seeds 1-100, the
+  score), `val:N` (1000-1399, choosing and tuning) and `track:NAME` (the
+  hand-built tracks, `demo` for showing the project). A seed decides the
+  maze, its size and the robot's uncertain values, so every tool runs the
+  same attempt for the same name; training draws from 100 000 up.
+- **Batch** (`experiments/batch.py`): a set or single mazes by name, the
+  same for every comparison, one process per core, results to `runs/` as
+  CSV. Output: share
   of finished runs, score, wall touches, and why the others failed.
 - **Tuning** (`experiments/tune.py`, dropped 2026-12-12): the firmware's `#define`s become
   compile-time options (`-DSM_APPROACH_CM=55`; `update.sh` wraps each in
@@ -259,7 +268,8 @@ traces; `--save run.mp4` writes a video instead.
 mazesim/
   params.py     measured parameters, each with its source (exists)
   maze.py       maze generator (exists)
-  tracks.py     hand-built tracks by name: `test`, the comparison track (exists)
+  tracks.py     hand-built tracks by name: `test`, the comparison track, and `demo` (exists)
+  mazes.py      every maze by one name: test:N, val:N, track:NAME (exists)
   geometry.py   rays and segments (exists)
   robot.py      motion model and outline (exists)
   sensors.py    IR and gyro in centimetres and degrees (exists)
@@ -273,7 +283,8 @@ firmware/
   sim_api.c     the layer Python calls
   patches/      fixes not yet in the course repository, applied when building
   Makefile, update.sh, README.md
-experiments/    drive_path.py, batch.py, view.py, test_track.py, runfile.py (exist)
+experiments/    drive_path.py, batch.py, view.py, test_track.py, runfile.py,
+                validate.py, evaluate.py (exist)
 rl/             env.py, train.py: Gymnasium environment and training (milestone 4)
 data/           measurements (see data/README.md)
 runs/           output, ignored by git

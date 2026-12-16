@@ -20,7 +20,11 @@ VERSION = 1
 
 
 def maze_for(where: dict) -> mz.Maze:
-    """The maze a run file names: {"track": name} or {"seed", "cols", "rows"}."""
+    """The maze a run file names: {"maze": name} (mazesim/mazes.py), or as
+    older files did, {"track": name} or {"seed", "cols", "rows"}."""
+    if "maze" in where:
+        from mazesim import mazes
+        return mazes.get(where["maze"]).maze
     if "track" in where:
         return tracks.track(where["track"])
     return mz.generate(where["cols"], where["rows"], seed=where["seed"])

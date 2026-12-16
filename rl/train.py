@@ -57,9 +57,10 @@ from stable_baselines3.common.utils import LinearSchedule
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor, VecNormalize
 
 from experiments import runfile, test_track
-from experiments.batch import MIXED_SIZES, parse_sizes
 from mazesim import firmware as fw
 from mazesim import sim
+from mazesim.mazes import SIZES as MIXED_SIZES
+from mazesim.mazes import parse_sizes
 from rl.env import Driver, MazeEnv
 
 GAMMA = 0.999        # an attempt is thousands of 25 ms steps; the way back's cost lies far ahead
@@ -160,7 +161,7 @@ class TestTrack(BaseCallback):
     policy is the checkpoint of the same steps; the final model, one update
     later, gets the rows marked "final" (save_test_track()). A second or two
     per row; any checkpoint can be watched again later with
-    experiments.view --track test --policy <checkpoint>."""
+    experiments.view track:test --policy <checkpoint>."""
 
     def __init__(self, path: str, profiles, every: int, verbose: int = 0):
         super().__init__(verbose)

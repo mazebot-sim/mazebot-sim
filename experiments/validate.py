@@ -3,10 +3,10 @@
     uv run python -m experiments.validate runs/ppo-final
 
 Scores every saved policy of the run (checkpoints/ and model.zip), and the
-firmware for comparison, on the validation set: maze seeds from 1000 up,
-apart from both the training mazes and the evaluation (test) mazes 1..100.
-Each seed draws its own size (4x4-7x9) and the robot's uncertain values,
-as in training; safe and demon, the Python model.
+firmware for comparison, on the validation set (mazesim/mazes.py: val:1000
+to val:1399), apart from both the training mazes and the test set. Each
+seed draws its own size and the robot's uncertain values, as in training;
+safe and demon, the Python model.
 
 Two rounds. Every policy runs the first --mazes seeds (1000..1099). Neighbouring
 checkpoints differ by a few attempts in a hundred, about what chance moves
@@ -39,25 +39,26 @@ import statistics
 import time
 
 from experiments import batch
+from mazesim import mazes
 
 FAIL_SCORE = 120.0          # s: twice a slow finished attempt on the largest mazes (~60 s)
 PROFILES = ["safe", "demon"]
 CHOICES = [("best", PROFILES), ("best_safe", ["safe"]), ("best_demon", ["demon"])]
 FINALISTS = 5               # per choice, to the second round
+VALIDATION_MAZES = 100      # the first round's seeds
 CONFIRM_MAZES = 300         # more seeds per profile for the finalists
 FIELDS = ["policy", "steps", "mazes", "rank_score", "rank_safe", "rank_demon", "finished",
           "mean_score", "touches_per_run"]
 RUN_FIELDS = ["policy", "profile", "maze_seed", "outcome", "score", "touches_search", "touches_return"]
 
 
-def seeds(n: int = batch.VALIDATION_MAZES) -> range:
-    return range(batch.VALIDATION_SEED_START, batch.VALIDATION_SEED_START + n)
+def seeds(n: int = VALIDATION_MAZES) -> range:
+    return mazes.seeds("val", n)
 
 
-def jobs(policy: str | None, n: int = batch.VALIDATION_MAZES, skip=frozenset()) -> list:
+def jobs(policy: str | None, n: int = VALIDATION_MAZES, skip=frozenset()) -> list:
     """Every (profile, seed) of the first n validation seeds, but those in skip."""
-    sizes = batch.parse_sizes(batch.MIXED_SIZES)
-    return [batch.Job(profile, s, *batch.size_for(s, sizes), policy, False, True)
+    return [batch.Job(profile, f"val:{s}", policy)
             for profile in PROFILES for s in seeds(n) if (profile, s) not in skip]
 
 
@@ -156,7 +157,7 @@ def table(results: list[dict]) -> str:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("run", help="a training run's folder, e.g. runs/ppo-final")
-    ap.add_argument("--mazes", type=int, default=batch.VALIDATION_MAZES,
+    ap.add_argument("--mazes", type=int, default=VALIDATION_MAZES,
                     help="validation mazes per profile, every policy")
     ap.add_argument("--finalists", type=int, default=FINALISTS, help="best per choice to the second round")
     ap.add_argument("--confirm", type=int, default=CONFIRM_MAZES,

@@ -3,9 +3,9 @@
     uv run python -m experiments.evaluate runs/ppo/model.zip
 
 Runs the firmware, the policy (the Python model) and the policy as the
-integer network in C (as Styrmodul would run it) on the four evaluation sets
-(maze seeds 1..100: 4 x 4, mixed sizes, and both with the robot's uncertain
-values drawn per seed), in safe and demon. Prints a table and writes it,
+integer network in C (as Styrmodul would run it) on the test set (mazesim/mazes.py,
+test:1 to test:100) four ways: each maze 4 x 4 or its own size, the robot
+as measured or drawn per seed; safe and demon. Prints a table and writes it,
 with every run, next to the model: evaluation.md and evaluation.csv.
 
 Finished is the share of attempts that finish. Score is the mean
@@ -22,29 +22,28 @@ import statistics
 import time
 
 from experiments import batch
+from mazesim import mazes
 
-SETS = [                                   # name, sizes, robot's values drawn
-    ("4x4", None, False),
-    ("mixed", batch.MIXED_SIZES, False),
-    ("4x4, values drawn", None, True),
-    ("mixed, values drawn", batch.MIXED_SIZES, True),
+SETS = [                                   # name, fixed size, the robot as measured
+    ("4x4", "4x4", True),
+    ("mixed", None, True),
+    ("4x4, values drawn", "4x4", False),
+    ("mixed, values drawn", None, False),
 ]
 DRIVERS = ["firmware", "policy", "policy (C)"]
 PROFILES = ["safe", "demon"]
 
 
-def jobs(model: str, mazes: int = batch.REFERENCE_MAZES):
-    """(set, driver, Job) for every run."""
+def jobs(model: str, n: int | None = None):
+    """(set, driver, Job) for every run, on the first n test mazes (all: None)."""
     out = []
-    for name, sizes, randomise in SETS:
-        parsed = batch.parse_sizes(sizes) if sizes else None
+    for name, size, measured in SETS:
         for driver in DRIVERS:
             policy = None if driver == "firmware" else model
             for profile in PROFILES:
-                for seed in range(1, mazes + 1):
-                    cols, rows = batch.size_for(seed, parsed) if parsed else (batch.COLS, batch.ROWS)
-                    out.append((name, driver, batch.Job(profile, seed, cols, rows, policy,
-                                                        driver == "policy (C)", randomise)))
+                for maze in mazes.names("test", n):
+                    out.append((name, driver, batch.Job(profile, maze, policy, driver == "policy (C)",
+                                                        measured, size)))
     return out
 
 
@@ -80,7 +79,7 @@ def table(results) -> str:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("model", help="a trained model (.zip)")
-    ap.add_argument("--mazes", type=int, default=batch.REFERENCE_MAZES, help="maze seeds 1..N per set")
+    ap.add_argument("--mazes", type=int, default=None, help="the first N test mazes (default all)")
     ap.add_argument("--workers", type=int, default=None)
     args = ap.parse_args(argv)
 
@@ -92,7 +91,7 @@ def main(argv=None):
     out = os.path.dirname(os.path.abspath(args.model))
     with open(os.path.join(out, "evaluation.md"), "w") as f:
         f.write(f"Evaluation of {os.path.basename(args.model)}, {time.strftime('%Y-%m-%d')}, "
-                f"maze seeds 1-{args.mazes} per set (experiments/evaluate.py)\n\n{text}\n")
+                f"test:1 to test:{len(mazes.seeds('test', args.mazes))} per set (experiments/evaluate.py)\n\n{text}\n")
     with open(os.path.join(out, "evaluation.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["set", "driver", *batch.FIELDS])
         w.writeheader()

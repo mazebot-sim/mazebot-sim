@@ -9,18 +9,20 @@ Score as the competition counts it: the timed way back plus 5 s per wall
 touch over the whole attempt, for finished runs only.
 
 ```
-uv run python -m experiments.batch --name reference
+uv run python -m experiments.batch --size 4x4 --measured --name reference
 ```
 
-2026-12-16, with the heading set from the walls and the 180 towards the room (`firmware/patches/0004`, `0005`):
+2026-12-16, with `firmware/patches/0004`-`0007` (the heading from the walls, the 180 towards the room, faster turns, a steadier PID):
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 100/100 (100%) | 14.11 | 14.09 | 0.08 | - |
-| demon | 98/100 (98%) | 12.71 | 12.34 | 0.24 | stuck 2 |
-| super | 100/100 (100%) | 13.67 | 12.79 | 1.06 | - |
+| safe | 100/100 (100%) | 13.24 | 13.56 | 0.04 | - |
+| demon | 100/100 (100%) | 11.39 | 11.22 | 0.10 | - |
+| super | 100/100 (100%) | 15.17 | 13.49 | 1.36 | - |
 
-Before them (2026-12-13, with `reverse_tau`, `data/README.md` B7): safe
+With 0004 and 0005 only: safe 100 % 14.11 s 0.08 touches, demon 98 %
+12.71 s 0.24, super 100 % 13.67 s 1.06. Super demon, never tuned on, got
+slower with 0006 and 0007. Before 0004 (2026-12-13, with `reverse_tau`, `data/README.md` B7): safe
 100 % 14.42 s 0.14 touches, demon 98 % 12.83 s 0.27, super 99 % 13.62 s
 1.05. The 4 × 4 mazes are short, and the gyro drifts little in them.
 
@@ -50,22 +52,23 @@ still driving instead of rolling out.
 
 The same, with each maze seed 1–100 its own size from 4×4 up to 7×9, the
 largest maze the team can build, drawn from the seed alone
-(`experiments/batch.py size_for()`): the set for a policy trained on mixed
-sizes (`rl/train.py --sizes`, default 4x4-7x9).
+(`mazesim/mazes.py`): the set for a policy trained on mixed sizes
+(`rl/train.py --sizes`, default 4x4-7x9).
 
 ```
-uv run python -m experiments.batch --sizes 4x4-7x9 --name reference_mixed
+uv run python -m experiments.batch --measured --name reference_mixed
 ```
 
-2026-12-16, with `firmware/patches/0004` and `0005`:
+2026-12-16, with `firmware/patches/0004`-`0007`:
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 95/100 (95%) | 30.11 | 29.22 | 0.28 | lost 4, missed 1 |
-| demon | 92/100 (92%) | 28.14 | 27.88 | 0.72 | lost 5, missed 1, short 1, stuck 1 |
-| super | 93/100 (93%) | 33.31 | 31.12 | 2.86 | lost 5, missed 1, stuck 1 |
+| safe | 99/100 (99%) | 28.41 | 27.34 | 0.18 | lost 1 |
+| demon | 99/100 (99%) | 24.55 | 22.66 | 0.29 | lost 1 |
+| super | 99/100 (99%) | 36.81 | 34.62 | 3.90 | lost 1 |
 
-Before them (2026-12-13, with `reverse_tau`): safe 90 % 34.39 s 1.60
+With 0004 and 0005 only: safe 95 % 30.11 s 0.28 touches, demon 92 %
+28.14 s 0.72, super 93 % 33.31 s 2.86. Before 0004 (2026-12-13, with `reverse_tau`): safe 90 % 34.39 s 1.60
 touches, demon 90 % 32.55 s 1.80, super 89 % 36.66 s 3.74.
 
 
@@ -111,29 +114,35 @@ run seeds 1–10 and demon finishes all 10 (2026-12-13 with `reverse_tau`:
 The same sets, with each maze seed also drawing the robot's uncertain values
 (`data/README.md`, "Randomised while training"), from the seed alone: how
 well the firmware copes when the robot is not quite the model. A policy
-trained with `--randomise` (the default) is scored on these too.
+trained with `--randomise` (the default) is scored on these too. Since
+2026-12-16 the last of the four, mixed sizes with the values drawn, is what
+every tool runs unless told otherwise (`mazesim/mazes.py`).
 
 ```
-uv run python -m experiments.batch --randomise --name reference_randomised
-uv run python -m experiments.batch --randomise --sizes 4x4-7x9 --name reference_mixed_randomised
+uv run python -m experiments.batch --size 4x4 --name reference_randomised
+uv run python -m experiments.batch --name reference_mixed_randomised
 ```
 
 2026-12-16, with 15 values drawn (`accel_tau` up to 0.20 s, `reverse_tau`
-0.02–0.06 s) and `firmware/patches/0004` and `0005`, 4 × 4:
+0.02–0.06 s) and `firmware/patches/0004`-`0007`, 4 × 4:
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 99/100 (99%) | 14.83 | 15.04 | 0.25 | lost 1 |
-| demon | 96/100 (96%) | 13.04 | 13.46 | 0.34 | lost 1, stuck 3 |
-| super | 98/100 (98%) | 13.94 | 11.78 | 1.05 | lost 2 |
+| safe | 100/100 (100%) | 14.08 | 14.01 | 0.19 | - |
+| demon | 100/100 (100%) | 11.89 | 12.01 | 0.22 | - |
+| super | 99/100 (99%) | 16.71 | 15.64 | 1.69 | lost 1 |
 
 Mixed sizes:
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 97/100 (97%) | 32.70 | 31.38 | 0.77 | lost 2, missed 1 |
-| demon | 90/100 (90%) | 28.85 | 26.98 | 1.08 | lost 3, missed 1, short 1, stuck 5 |
-| super | 93/100 (93%) | 32.59 | 28.62 | 3.01 | lost 4, missed 1, short 1, stuck 1 |
+| safe | 99/100 (99%) | 29.23 | 27.19 | 0.32 | lost 1 |
+| demon | 97/100 (97%) | 24.73 | 23.64 | 0.42 | lost 1, stuck 2 |
+| super | 96/100 (96%) | 39.33 | 37.09 | 4.36 | lost 2, stuck 2 |
+
+With 0004 and 0005 only: 4 × 4 safe 99 % 14.83 s 0.25 touches, demon 96 %
+13.04 s 0.34, super 98 % 13.94 s 1.05; mixed safe 97 % 32.70 s 0.77, demon
+90 % 28.85 s 1.08, super 93 % 32.59 s 3.01.
 
 Before the patches (2026-12-13): 4 × 4 safe 99 % 16.09 s 0.44 touches,
 demon 97 % 13.93 s 0.51, super 97 % 14.95 s 1.28; mixed safe 92 % 39.07 s

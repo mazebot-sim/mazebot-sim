@@ -50,10 +50,10 @@ from typing import ClassVar
 import gymnasium as gym
 import numpy as np
 
-from experiments.batch import COLS, ROWS, TRAIN_SEED_START, draw_size, parse_sizes
 from mazesim import firmware as fw
 from mazesim import maze as mz
 from mazesim import sim
+from mazesim.mazes import TRAIN_SEED_START, draw_size, parse_sizes
 from mazesim.params import G05, RobotParams, randomised
 
 PWM_FLOOR = 30                # policy.h POLICY_PWM_FLOOR; guess: well above pwm_start (9)
@@ -68,6 +68,7 @@ SEARCH_TIME_WEIGHT = 0.05     # per second of search: not scored, only kept from
 # seconds a policy saves were lost in it (docs/decisions.md).
 FAIL_SCORE = 120.0            # s, as experiments/validate.py FAIL_SCORE
 FAIL_PENALTY = 20.0           # s: failing is never cheaper than going on
+COLS, ROWS = 4, 4              # an episode's maze unless sizes are given
 TRAIN_SEEDS = 10_000_000      # training mazes: TRAIN_SEED_START + 0..TRAIN_SEEDS-1
 NO_WALL = 2.0                 # m: the observation for "nothing in range"
 OBS_SIZE = fw.POLICY_OBS
@@ -105,7 +106,7 @@ class MazeEnv(gym.Env):
                  cols: int = COLS, rows: int = ROWS, max_attempt: float = sim.MAX_ATTEMPT,
                  sizes: str | None = None, randomise: bool = False):
         """sizes: e.g. '4x4-7x9', each episode its maze's size drawn in the
-        range (experiments/batch.py parse_sizes()); None: always cols x rows.
+        range (mazesim/mazes.py parse_sizes()); None: always cols x rows.
         randomise: each episode draws the robot's uncertain values anew
         around p (mazesim/params.py RANDOMISED)."""
         self.randomise = randomise

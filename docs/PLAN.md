@@ -205,6 +205,8 @@ score is set against the firmware's own on the same mazes.
 
 ### 5. Write-up
 
+- [x] (JG) Every maze by one name in every tool (`mazesim/mazes.py`), and a
+      track to show the project on (`track:demo`)
 - [ ] README with GIF, the score against the firmware's, and how to run
       everything
 - [ ] Short report we can both link to from our CVs

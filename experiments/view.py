@@ -1,28 +1,27 @@
 """Replay one run with graphics: the maze, the robot, its IR rays, its path,
 the wall touches and what the firmware is doing.
 
-    uv run python -m experiments.view --maze 6
-    uv run python -m experiments.view --maze 6 --profile demon --start lift
-    uv run python -m experiments.view --maze 6 --save runs/maze6.gif --speed 3
-    uv run python -m experiments.view --maze 6 --policy runs/ppo.zip
+    uv run python -m experiments.view                          # track:demo, the firmware
+    uv run python -m experiments.view val:1050 --profile demon --start lift
+    uv run python -m experiments.view track:demo --start lift --speed 4 \
+        --compare firmware runs/ppo/best_demon.zip
+    uv run python -m experiments.view track:demo --start lift --speed 4 --save docs/images/run.gif
 
-    uv run python -m experiments.view --track test --start lift \\
-        --compare runs/test_track/firmware-safe.json.gz runs/ppo1/model.zip
+The maze is named as everywhere (mazesim/mazes.py): test:N, val:N or
+track:NAME, so a run from a batch or a validation is shown exactly as it
+ran there, size and robot included. --measured drives the robot as
+measured instead.
 
---track test replays the comparison track (mazesim/tracks.py). --compare
-shows runs side by side on one clock, each from its own start (with
---start lift their ways back line up): 'firmware', a model, or a run saved
-by experiments/test_track.py, replayed as it was even if the simulator has
-changed since.
+--compare shows runs side by side on one clock, each from its own start
+(with --start lift their ways back line up): 'firmware', a model (.zip),
+'constant:SPEED,STEER' (a fixed correction to the PID; 'constant:0,0' is the
+PID's own) or a run saved by experiments/test_track.py, replayed as it was
+even if the simulator has changed since. --policy is a single one of
+these. A policy needs the gym extra, a .zip the rl extra; the caption says
+who drives at each step.
 
-With --policy a trained model (rl/env.py) corrects the PID in the
-corridors; the caption says who drives at each step. 'constant:SPEED,STEER'
-in place of a file tries a fixed correction ('constant:0,0': the PID's own). A policy needs the gym extra, a
-.zip the rl extra.
-
-A run is fully decided by its maze seed and run profile, so nothing needs to
-be saved to watch one again: the viewer reruns it with the trace on. Save a
-run only to compare it after the simulator or the firmware has changed. In the
+A run is fully decided by its maze and run profile, so nothing needs to be
+saved to watch one again: the viewer reruns it with the trace on. In the
 window, space pauses and the right arrow steps one frame while paused.
 
 Needs the viz extra (`uv sync --extra viz`); the simulator core does not.
@@ -32,19 +31,18 @@ from __future__ import annotations
 import argparse
 import math
 import os
+import shutil
+import subprocess
 
-from experiments.batch import COLS, PROFILES, ROWS
-from experiments.test_track import (
-    SEED as TRACK_SEED,  # a track's runs: the same every time
-)
+from experiments.batch import PROFILES
 from mazesim import firmware as fw
 from mazesim import maze as mz
-from mazesim import sim, tracks
+from mazesim import mazes, sim
 from mazesim.params import G05, RobotParams
 from mazesim.raw import RawSensors
 from mazesim.sensors import SHORT
 
-FPS = 20                     # frames per second shown or saved
+FPS = 20                     # frames per second shown or saved (--fps)
 FLOOR = "#f3efe6"
 SOLID = "#d8d0bf"            # cells no corridor uses
 WALL = "#8b6a45"             # cardboard
@@ -172,7 +170,7 @@ class Panel:
         ax.set_xlim(min(xs) - 0.05, max(xs) + 0.05)
         ax.set_ylim(min(ys) - 0.05, max(ys) + 0.05)
         ax.axis("off")
-        ax.set_title(title, fontsize=11)
+        ax.set_title(title, fontsize=14, fontweight="bold")
         w = maze.cell
         ax.add_patch(Rectangle((0, 0), maze.cols * w, maze.rows * w, color=FLOOR, zorder=0))
         (ec, _), stub = maze.entrance, mz.ENTRANCE_STUB                    # outside the entrance
@@ -246,13 +244,14 @@ class Viewer:
     start frame, so two runs' ways back line up with --start lift."""
 
     def __init__(self, maze: mz.Maze, results, titles, start=0, speed: float = 1.0,
-                 p: RobotParams = G05):
+                 p: RobotParams = G05, fps: int = FPS):
         import matplotlib.pyplot as plt
 
         if isinstance(results, sim.RunResult):
             results, titles, start = [results], [titles], [start]
         starts = start if isinstance(start, list) else [start] * len(results)
-        self.stride = max(1, round(speed / (FPS * fw.CTRL_PERIOD)))
+        self.fps = fps
+        self.stride = max(1, round(speed / (fps * fw.CTRL_PERIOD)))
         self.fig, axes = plt.subplots(1, len(results), figsize=(6.4 * len(results), 7.2),
                                       squeeze=False)
         self.fig.patch.set_facecolor("white")
@@ -281,21 +280,58 @@ class Viewer:
         elif event.key == "right" and self.paused:
             self.pos = min(self.pos + 1, len(self.index) - 1)
 
-    def animation(self, repeat: bool = False):
+    def animation(self, repeat: bool = False, hold: float = 0.0):
+        """hold: seconds the last frame stays before a saved file starts over."""
         from matplotlib.animation import FuncAnimation
-        frames = self._frames() if not repeat else self.index
-        return FuncAnimation(self.fig, self.draw, frames=frames, interval=1000 / FPS, blit=False,
+        held = self.index + [self.index[-1]] * round(hold * self.fps)
+        frames = self._frames() if not repeat else held
+        return FuncAnimation(self.fig, self.draw, frames=frames, interval=1000 / self.fps, blit=False,
                              repeat=repeat, cache_frame_data=False,
                              save_count=None if repeat else len(self.index))
 
-    def save(self, path: str):
+    def save(self, path: str, width: int | None = None, hold: float = 0.0):
+        """Writes a .gif or .mp4, width pixels wide (default: the figure's own),
+        the last frame held hold seconds."""
         from matplotlib.animation import FFMpegWriter, PillowWriter
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        writer = PillowWriter(fps=FPS) if path.endswith(".gif") else FFMpegWriter(fps=FPS)
-        self.animation(repeat=True).save(path, writer=writer)
+        writer = PillowWriter(fps=self.fps) if path.endswith(".gif") else FFMpegWriter(fps=self.fps)
+        dpi = width / self.fig.get_figwidth() if width else None
+        self.animation(repeat=True, hold=hold).save(path, writer=writer, dpi=dpi)
+        if path.endswith(".gif"):
+            shrink_gif(path)
 
 
-def driven(spec: str | None, maze: mz.Maze, seed: int, profile: int) -> tuple[sim.RunResult, str]:
+def content_box(path: str, every: int = 10, pad: int = 8) -> tuple[int, int, int, int]:
+    """The smallest box (left, top, right, bottom) holding everything not
+    white in any of every-th frame of a GIF, pad pixels wider."""
+    from PIL import Image, ImageChops, ImageSequence
+    im = Image.open(path)
+    box = None
+    for k, frame in enumerate(ImageSequence.Iterator(im)):
+        if k % every and k != im.n_frames - 1:
+            continue
+        rgb = frame.convert("RGB")
+        b = ImageChops.difference(rgb, Image.new("RGB", rgb.size, "white")).getbbox()
+        if b:
+            box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]),
+                                         max(box[2], b[2]), max(box[3], b[3]))
+    w, h = im.size
+    box = box or (0, 0, w, h)
+    return (max(0, box[0] - pad), max(0, box[1] - pad), min(w, box[2] + pad), min(h, box[3] + pad))
+
+
+def shrink_gif(path: str) -> None:
+    """Crops a GIF to its content and compresses it with gifsicle, if it is
+    installed (brew install gifsicle); otherwise leaves it as it is."""
+    if not shutil.which("gifsicle"):
+        print("gifsicle not found: the GIF is neither cropped nor compressed")
+        return
+    left, top, right, bottom = content_box(path)
+    subprocess.run(["gifsicle", "--batch", "-O3", "--lossy=80", "--colors", "64",
+                    "--crop", f"{left},{top}-{right},{bottom}", path], check=True)
+
+
+def driven(spec: str | None, attempt: mazes.Attempt, profile: int) -> tuple[sim.RunResult, str]:
     """A traced run and who drove it. spec: None or 'firmware' for the
     firmware alone, a trained model (.zip) or 'constant:SPEED,STEER', or a
     saved run (.json.gz, experiments/runfile.py) to replay as it was."""
@@ -303,24 +339,31 @@ def driven(spec: str | None, maze: mz.Maze, seed: int, profile: int) -> tuple[si
         from experiments import runfile
         result, _, label = runfile.load(spec)
         return result, label
+    a = attempt
     if not spec or spec == "firmware":
-        return sim.run(maze, seed=seed, profile=profile, trace=True), "firmware"
+        return sim.run(a.maze, seed=a.seed, profile=profile, p=a.robot, trace=True), "firmware"
     from rl import env as rl_env  # the gym extra
     policy = rl_env.Driver(rl_env.load(spec), profile)
-    result = sim.run(maze, seed=seed, profile=profile, trace=True, policy=policy)
+    result = sim.run(a.maze, seed=a.seed, profile=profile, p=a.robot, trace=True, policy=policy)
     return result, f"policy {os.path.basename(spec)}"
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--maze", type=int, default=1, help="maze seed (the run's seed is the same)")
-    ap.add_argument("--track", help="a named track (mazesim/tracks.py) in place of --maze, e.g. test")
+    ap.add_argument("maze", nargs="?", default="track:demo",
+                    help="test:N, val:N or track:NAME (mazesim/mazes.py); default track:demo")
     ap.add_argument("--profile", choices=sorted(PROFILES), default="safe")
-    ap.add_argument("--cols", type=int, default=COLS)
-    ap.add_argument("--rows", type=int, default=ROWS)
+    ap.add_argument("--measured", action="store_true", help="the robot as measured, not drawn per seed")
+    ap.add_argument("--size", help="the maze this size, e.g. 4x4, not drawn per seed")
     ap.add_argument("--start", default="0", help="seconds after Start, or 'lift'")
     ap.add_argument("--speed", type=float, default=1.0, help="playback speed, 1 = real time")
     ap.add_argument("--save", help="write a .gif or .mp4 instead of opening a window")
+    ap.add_argument("--fps", type=int, default=FPS, help="frames per second; fewer make a smaller file")
+    ap.add_argument("--width", type=int, help="width of a saved file in pixels")
+    ap.add_argument("--hold", type=float, default=4.0,
+                    help="seconds a saved file shows the result before it starts over")
+    ap.add_argument("--titles", nargs="+", metavar="TITLE",
+                    help="a title over each run in place of maze, profile and driver")
     ap.add_argument("--policy", help="a trained model (.zip) or 'constant:SPEED,STEER' "
                     "drives the corridors; default: the firmware alone")
     ap.add_argument("--compare", nargs="+", metavar="RUN",
@@ -333,21 +376,25 @@ def main(argv=None):
         matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    if args.track:
-        maze, seed, name = tracks.track(args.track), TRACK_SEED, f"track {args.track}"
-    else:
-        maze = mz.generate(args.cols, args.rows, seed=args.maze)
-        seed, name = args.maze, f"maze {args.maze}"
+    try:
+        attempt = mazes.get(args.maze, args.measured, args.size)
+    except (ValueError, KeyError) as e:
+        ap.error(str(e))
+    maze, name = attempt.maze, args.maze
     profile = PROFILES[args.profile]
     specs = args.compare or [args.policy]
-    runs = [driven(spec, maze, seed, profile) for spec in specs]
+    runs = [driven(spec, attempt, profile) for spec in specs]
     results = [r for r, _ in runs]
     profile_name = {v: k for k, v in PROFILES.items()}
     titles = [f"{name}, {profile_name.get(r.profile, r.profile)}, {label}" for r, label in runs]
+    if args.titles:
+        if len(args.titles) != len(runs):
+            ap.error(f"--titles needs {len(runs)} titles, one per run")
+        titles = args.titles
     starts = [first_frame(r, args.start) for r in results]
-    viewer = Viewer(maze, results, titles, starts, args.speed)
+    viewer = Viewer(maze, results, titles, starts, args.speed, fps=args.fps)
     if args.save:
-        viewer.save(args.save)
+        viewer.save(args.save, args.width, args.hold)
         for (r, label) in runs:
             print(f"{label}: {outcome_line(r)}")
         print(f"written to {args.save}")

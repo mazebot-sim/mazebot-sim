@@ -91,7 +91,7 @@ Training draws these anew for every attempt, evenly in the range, so a
 policy cannot fit the values above that are only estimated or guessed
 (`mazesim/params.py RANDOMISED`). The evaluation sets are scored both with
 the values as they are and with each seed drawing its own
-(`experiments/batch.py --randomise`, `docs/reference.md`). Every range is a
+(`mazesim/mazes.py`, `docs/reference.md`). Every range is a
 guess around the value above.
 
 | Value | Range | Why this wide |

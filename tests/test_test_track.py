@@ -46,6 +46,15 @@ class TestRunFile(unittest.TestCase):
                          (r.outcome, r.score, r.time, r.profile))
         self.assertEqual(runfile.maze_for(where).open, mz.generate(4, 4, seed=3).open)
 
+    def test_another_maze_by_name(self):
+        from mazesim import mazes
+        with tempfile.TemporaryDirectory() as d:
+            test_track.main(["--maze", "test:5", "--profiles", "demon", "--label", "fw x", "--out", d])
+            back, where, label = runfile.load(os.path.join(d, "fw_x-test-5-demon.json.gz"))
+        self.assertEqual((where, label), ({"maze": "test:5"}, "fw x"))
+        self.assertEqual(runfile.maze_for(where).open, mazes.get("test:5").maze.open)
+        self.assertEqual(back.score, test_track.run("demon", maze="test:5", trace=False).score)
+
 
 @unittest.skipUnless(HAS_MPL, "needs the viz extra")
 class TestCompare(unittest.TestCase):
@@ -57,7 +66,7 @@ class TestCompare(unittest.TestCase):
             test_track.main(["--profiles", "demon", "--out", d])
             saved = os.path.join(d, "firmware-demon.json.gz")
             gif = os.path.join(d, "cmp.gif")
-            view.main(["--track", "test", "--profile", "demon", "--start", "lift", "--speed", "40",
+            view.main(["track:test", "--profile", "demon", "--start", "lift", "--speed", "40",
                        "--compare", saved, "firmware", "--save", gif])
             self.assertGreater(os.path.getsize(gif), 1000)
 
