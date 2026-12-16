@@ -87,6 +87,28 @@ patch.
   2026-12-12). With no correction, demon then finishes 92 of the 4 x 4 set
   (firmware 90) and 88 of the mixed-size set (86).
 
+- `0004-heading-from-walls.patch` (2026-12-16): between two walls,
+  `heading_ref` is also set from the walls (`SM_WALL_HEADING_MM` 200,
+  `SM_WALL_HEADING_GAIN` 4): over each 20 cm, how far the centre moved
+  across the corridor ((right - left) / 2) gives the angle the robot really
+  drove at. Following the gyro (`SM_HEADING_FOLLOW_DIV`) could not see the
+  gyro's drift: the heading damping keeps the robot pointing along
+  `heading_ref`, so gyro minus `heading_ref` stayed at 0.3° while both were
+  4° off the corridor. `heading_ref` drifted with the gyro, 6° off after
+  90 s and 11° after 150 s, and the robot met its turns askew and off the
+  middle. Now it stays within about 2°. Firmware alone on the validation
+  mazes (seeds 1000-1199, mixed sizes, values drawn, safe and demon): rank
+  score 50.3 -> 39.2 s, finished 86 -> 94 %, touches per finished run
+  2.1 -> 1.2. Following the gyro faster made it worse (DIV 64: 51.5 s, 32:
+  54.9 s).
+- `0005-rotate-180-towards-room.patch` (2026-12-16): the 180 at a dead end
+  turns left when the right wall reads `SM_ROTATE_180_SIDE_CM` (3) closer
+  than the left. The fork's tip is 18.9 cm from the centre and the corridor
+  20 cm each side: rotating right from 1-3 cm right of the middle, 43 % of
+  the 180s touched the right wall, from further right 87 %, from the left
+  none. On the same set: rank 39.2 -> 37.8 s, touches per finished run
+  1.2 -> 0.8.
+
 ## The learned policy
 
 `policy/` is our own code, not the course repository's: the learned policy

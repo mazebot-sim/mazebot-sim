@@ -106,9 +106,9 @@ class MazeEnvTest(unittest.TestCase):
         env.reset(options={"maze_seed": 1, "profile": "safe"})
         total, done = 0.0, False
         while not done:
-            _, reward, done, _, info = env.step(np.array([-1.0, 1.0]))        # slow, hard left: stuck
+            _, reward, done, _, info = env.step(np.array([-1.0, -1.0]))       # slow, hard right
             total += reward
-        self.assertEqual(info["outcome"], sim.STUCK)
+        self.assertEqual(info["outcome"], sim.MISSED)
         # At least FAIL_SCORE in all, whenever it failed: failing early saves nothing.
         self.assertLessEqual(total, -rl_env.FAIL_SCORE + 1e-6)
         env.close()

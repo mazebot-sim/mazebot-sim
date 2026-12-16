@@ -12,13 +12,18 @@ touch over the whole attempt, for finished runs only.
 uv run python -m experiments.batch --name reference
 ```
 
-2026-12-13, with `reverse_tau` (`data/README.md` B7):
+2026-12-16, with the heading set from the walls and the 180 towards the room (`firmware/patches/0004`, `0005`):
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 100/100 (100%) | 14.42 | 14.36 | 0.14 | - |
-| demon | 98/100 (98%) | 12.83 | 12.61 | 0.27 | stuck 2 |
-| super | 99/100 (99%) | 13.62 | 13.07 | 1.05 | stuck 1 |
+| safe | 100/100 (100%) | 14.11 | 14.09 | 0.08 | - |
+| demon | 98/100 (98%) | 12.71 | 12.34 | 0.24 | stuck 2 |
+| super | 100/100 (100%) | 13.67 | 12.79 | 1.06 | - |
+
+Before them (2026-12-13, with `reverse_tau`, `data/README.md` B7): safe
+100 % 14.42 s 0.14 touches, demon 98 % 12.83 s 0.27, super 99 % 13.62 s
+1.05. The 4 × 4 mazes are short, and the gyro drifts little in them.
+
 
 Demon scores best: over the finished runs the way back took 13.7 s (safe),
 11.6 s (demon) and 8.4 s (super), and the touches cost 0.7 s, 1.3 s and
@@ -52,13 +57,17 @@ sizes (`rl/train.py --sizes`, default 4x4-7x9).
 uv run python -m experiments.batch --sizes 4x4-7x9 --name reference_mixed
 ```
 
-2026-12-13, with `reverse_tau`:
+2026-12-16, with `firmware/patches/0004` and `0005`:
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 90/100 (90%) | 34.39 | 29.44 | 1.60 | lost 4, missed 1, short 1, stuck 4 |
-| demon | 90/100 (90%) | 32.55 | 27.02 | 1.80 | lost 5, missed 1, short 1, stuck 3 |
-| super | 89/100 (89%) | 36.66 | 31.77 | 3.74 | lost 6, missed 1, stuck 4 |
+| safe | 95/100 (95%) | 30.11 | 29.22 | 0.28 | lost 4, missed 1 |
+| demon | 92/100 (92%) | 28.14 | 27.88 | 0.72 | lost 5, missed 1, short 1, stuck 1 |
+| super | 93/100 (93%) | 33.31 | 31.12 | 2.86 | lost 5, missed 1, stuck 1 |
+
+Before them (2026-12-13, with `reverse_tau`): safe 90 % 34.39 s 1.60
+touches, demon 90 % 32.55 s 1.80, super 89 % 36.66 s 3.74.
+
 
 Over the finished runs the way back took 28.5 s (safe), 24.7 s (demon) and
 18.7 s (super), and the touches cost 5.9 s, 7.9 s and 17.9 s. Before
@@ -109,22 +118,26 @@ uv run python -m experiments.batch --randomise --name reference_randomised
 uv run python -m experiments.batch --randomise --sizes 4x4-7x9 --name reference_mixed_randomised
 ```
 
-2026-12-13, with 15 values drawn (`accel_tau` up to 0.20 s, `reverse_tau`
-0.02–0.06 s), 4 × 4:
+2026-12-16, with 15 values drawn (`accel_tau` up to 0.20 s, `reverse_tau`
+0.02–0.06 s) and `firmware/patches/0004` and `0005`, 4 × 4:
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 99/100 (99%) | 16.09 | 15.77 | 0.44 | lost 1 |
-| demon | 97/100 (97%) | 13.93 | 14.15 | 0.51 | lost 1, stuck 2 |
-| super | 97/100 (97%) | 14.95 | 14.07 | 1.28 | lost 1, short 1, stuck 1 |
+| safe | 99/100 (99%) | 14.83 | 15.04 | 0.25 | lost 1 |
+| demon | 96/100 (96%) | 13.04 | 13.46 | 0.34 | lost 1, stuck 3 |
+| super | 98/100 (98%) | 13.94 | 11.78 | 1.05 | lost 2 |
 
 Mixed sizes:
 
 | Profile | Finished | Mean score (s) | Median (s) | Touches per run | Not finished |
 |---|---|---|---|---|---|
-| safe | 92/100 (92%) | 39.07 | 31.37 | 3.20 | lost 1, missed 2, stuck 4, timeout 1 |
-| demon | 88/100 (88%) | 35.88 | 27.59 | 3.39 | lost 1, missed 2, short 1, stuck 7, timeout 1 |
-| super | 90/100 (90%) | 39.32 | 31.39 | 5.08 | lost 1, missed 2, stuck 6, timeout 1 |
+| safe | 97/100 (97%) | 32.70 | 31.38 | 0.77 | lost 2, missed 1 |
+| demon | 90/100 (90%) | 28.85 | 26.98 | 1.08 | lost 3, missed 1, short 1, stuck 5 |
+| super | 93/100 (93%) | 32.59 | 28.62 | 3.01 | lost 4, missed 1, short 1, stuck 1 |
+
+Before the patches (2026-12-13): 4 × 4 safe 99 % 16.09 s 0.44 touches,
+demon 97 % 13.93 s 0.51, super 97 % 14.95 s 1.28; mixed safe 92 % 39.07 s
+3.20, demon 88 % 35.88 s 3.39, super 90 % 39.32 s 5.08.
 
 Before `reverse_tau` (14 values drawn): 4 × 4 safe 100 % 16.28 s, demon
 95 % 18.66 s, super 84 % 19.44 s; mixed safe 89 % 54.02 s, demon 83 %

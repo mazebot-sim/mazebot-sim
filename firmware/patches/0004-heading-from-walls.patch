@@ -1,0 +1,136 @@
+--- a/styrmodul/state_machine.c
++++ b/styrmodul/state_machine.c
+@@ -44,6 +44,8 @@
+     sm->start_travel = 0;
+     sm->heading_ref = 0;
+     sm->heading_acc = 0;
++    sm->wall_ticks = 0;
++    sm->wall_seen = false;
+     sm->heading_valid = false;
+     sm->heading_hold = false;
+     disarm_openings(sm);
+@@ -312,6 +314,64 @@
+     sm->heading_ref = (int16_t)(sm->heading_ref + step);
+ }
+ 
++static uint32_t forward_step_um(const state_machine_t *sm);
++
++/* Between two walls (SM_WALL_HEADING_MM): sets heading_ref from how far the
++ * robot moved across the corridor. The side sensors sit level with the
++ * centre, so (right - left) / 2 is the centre's offset to the left. */
++static void wall_heading(state_machine_t *sm, uint8_t dist_left_cm, uint8_t dist_right_cm,
++                         int16_t gyro_angle)
++{
++#if SM_WALL_HEADING_MM > 0
++    sm->wall_seen = true;
++    if (sm->wall_ticks == 0u) {
++        sm->wall_um = 0;
++        sm->wall_dev_sum = 0;
++        sm->wall_lat0 = 0;
++        sm->wall_um0 = 0;
++    } else {
++        sm->wall_um += forward_step_um(sm);
++    }
++    int16_t lat = (int16_t)(((int16_t)dist_right_cm - (int16_t)dist_left_cm) * 5);
++    uint16_t n = sm->wall_ticks;
++    if (n < SM_WALL_HEADING_AVG) {
++        sm->wall_lat0 += lat;
++        sm->wall_um0 += sm->wall_um;
++    }
++    sm->wall_lat[n % SM_WALL_HEADING_AVG] = lat;
++    sm->wall_at[n % SM_WALL_HEADING_AVG] = sm->wall_um;
++    sm->wall_dev_sum += (int16_t)(gyro_angle - sm->heading_ref);
++    sm->wall_ticks = (uint16_t)(n + 1u);
++    if (sm->wall_ticks < 2u * SM_WALL_HEADING_AVG) {
++        return;
++    }
++    int32_t lat1 = 0;
++    uint32_t um1 = 0;
++    for (uint8_t i = 0; i < SM_WALL_HEADING_AVG; i++) {
++        lat1 += sm->wall_lat[i];
++        um1 += sm->wall_at[i];
++    }
++    int32_t run_mm = (int32_t)((um1 - sm->wall_um0) / (SM_WALL_HEADING_AVG * 1000u));
++    if (run_mm < (int32_t)SM_WALL_HEADING_MM) {
++        return;
++    }
++    /* Angle driven at, ddeg: offset change over travel, 573 ddeg a radian. */
++    int32_t across = (lat1 - sm->wall_lat0) / (int32_t)SM_WALL_HEADING_AVG;
++    int32_t angle = across * 573 / run_mm;
++    int32_t dev = sm->wall_dev_sum / (int32_t)sm->wall_ticks;
++    sm->wall_ticks = 0;
++    if (angle > SM_WALL_HEADING_MAX_DDEG || angle < -SM_WALL_HEADING_MAX_DDEG) {
++        return;
++    }
++    sm->heading_ref = (int16_t)(sm->heading_ref + (dev - angle) / SM_WALL_HEADING_GAIN);
++#else
++    (void)sm;
++    (void)dist_left_cm;
++    (void)dist_right_cm;
++    (void)gyro_angle;
++#endif
++}
++
+ uint8_t sm_turn_pwm(uint8_t speed)
+ {
+ #if SM_TURN_FOLLOWS_SPEED
+@@ -848,6 +908,10 @@
+                         uint8_t dist_front_cm, int16_t gyro_angle)
+ {
+     gripper_step(&sm->gripper);
++    if (!sm->wall_seen) {
++        sm->wall_ticks = 0;          /* not between two walls last tick */
++    }
++    sm->wall_seen = false;
+     if (sm->sensor_age < SM_SENSOR_TIMEOUT_TICKS) {
+         sm->sensor_age++;
+     }
+@@ -1005,6 +1069,7 @@
+             sm->heading_hold = false;
+         }
+         follow_heading(sm, gyro_angle);
++        wall_heading(sm, dist_left_cm, dist_right_cm, gyro_angle);
+         uint16_t kp_set = sm->pid.kp;
+         sm->pid.kp = sm_speed_kp(kp_set, speed);
+         int16_t u = pid_step(&sm->pid, sm_corridor_error(dist_left_cm, dist_right_cm, SM_CENTRE_LEFT_CM));
+--- a/styrmodul/state_machine.h
++++ b/styrmodul/state_machine.h
+@@ -254,6 +254,22 @@
+ #ifndef SM_HEADING_FOLLOW_DIV
+ #define SM_HEADING_FOLLOW_DIV    256
+ #endif
++/* Between two walls heading_ref is also set from the walls: over each
++ * SM_WALL_HEADING_MM of travel, how far the robot moved across the corridor
++ * gives the angle it really drove at, and heading_ref moves
++ * 1/SM_WALL_HEADING_GAIN of the way to where that puts the corridor.
++ * Following the gyro does not see the gyro's drift: the heading damping
++ * keeps the robot pointing along heading_ref, wrong or not. 0: off. */
++#ifndef SM_WALL_HEADING_MM
++#define SM_WALL_HEADING_MM       200u
++#endif
++#ifndef SM_WALL_HEADING_GAIN
++#define SM_WALL_HEADING_GAIN     4
++#endif
++#ifndef SM_WALL_HEADING_MAX_DDEG
++#define SM_WALL_HEADING_MAX_DDEG 150   /* a steeper angle is a misreading */
++#endif
++#define SM_WALL_HEADING_AVG      4u    /* ticks averaged at each end */
+ /* A side must read open this many ticks in a row to be an opening. */
+ #ifndef SM_OPENING_CONFIRM_TICKS
+ #define SM_OPENING_CONFIRM_TICKS  3u
+@@ -424,6 +440,15 @@
+     uint32_t       start_travel;     /* driven since Start, um, up to SM_START_LINE_MM */
+     int16_t        heading_ref;      /* corridor heading, tenths of a degree */
+     int16_t        heading_acc;      /* follow remainder, below SM_HEADING_FOLLOW_DIV */
++    /* Wall heading (SM_WALL_HEADING_MM): the stretch between two walls so far. */
++    uint16_t       wall_ticks;       /* ticks in it, 0: none */
++    bool           wall_seen;        /* it went on this tick */
++    uint32_t       wall_um;          /* travel since it began, um */
++    int32_t        wall_dev_sum;     /* sum of gyro minus heading_ref, ddeg */
++    int32_t        wall_lat0;        /* sum of the first ticks' offsets, mm */
++    uint32_t       wall_um0;         /* sum of their travel, um */
++    int16_t        wall_lat[SM_WALL_HEADING_AVG]; /* the latest offsets, mm, left positive */
++    uint32_t       wall_at[SM_WALL_HEADING_AVG];  /* and their travel, um */
+     bool           heading_valid;    /* heading_ref set since Start */
+     bool           heading_hold;     /* the latest corridor step held the heading */
+     bool           left_armed;       /* a wall on the left since Start, the last turn or node */

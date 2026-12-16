@@ -1,0 +1,38 @@
+--- a/styrmodul/state_machine.c
++++ b/styrmodul/state_machine.c
+@@ -1197,7 +1197,11 @@
+         break;
+ 
+     case STATE_ROTATE_180:
+-        turn(sm, SM_ROTATE_180_LEFT, 1800, gyro_angle);
++        if (sm->maneuver_ticks == 0u) {
++            sm->rotate_left = (int16_t)dist_right_cm + SM_ROTATE_180_SIDE_CM < (int16_t)dist_left_cm
++                              ? true : (bool)SM_ROTATE_180_LEFT;
++        }
++        turn(sm, sm->rotate_left, 1800, gyro_angle);
+         break;
+ 
+     case STATE_GRIP_OBJECT:
+--- a/styrmodul/state_machine.h
++++ b/styrmodul/state_machine.h
+@@ -101,6 +101,12 @@
+ #ifndef SM_ROTATE_180_LEFT
+ #define SM_ROTATE_180_LEFT       0
+ #endif
++/* ... unless the right wall reads this much closer than the left: then
++ * left. Rotating right from right of the middle, the fork's tip (18.9 cm
++ * from the centre, the corridor 20 cm each side) hit the right wall. */
++#ifndef SM_ROTATE_180_SIDE_CM
++#define SM_ROTATE_180_SIDE_CM    3
++#endif
+ #ifndef SM_ROTATE_180_SIGN
+ #define SM_ROTATE_180_SIGN       (SM_ROTATE_180_LEFT ? 1 : -1)  /* gyro change */
+ #endif
+@@ -439,6 +445,7 @@
+     uint32_t       tape_travel;      /* driven on the stem, um */
+     uint32_t       start_travel;     /* driven since Start, um, up to SM_START_LINE_MM */
+     int16_t        heading_ref;      /* corridor heading, tenths of a degree */
++    bool           rotate_left;      /* the 180 under way turns left */
+     int16_t        heading_acc;      /* follow remainder, below SM_HEADING_FOLLOW_DIV */
+     /* Wall heading (SM_WALL_HEADING_MM): the stretch between two walls so far. */
+     uint16_t       wall_ticks;       /* ticks in it, 0: none */

@@ -191,6 +191,9 @@ score is set against the firmware's own on the same mazes.
 - [x] (JG) A failed training attempt costs 120 s, as validation ranks it,
       not ~650 s: the failures, mostly the firmware's own, drowned the
       seconds a policy saves, and runs fell apart after 3-4 M steps
+- [x] (JG) Styrmodul sets its heading from the walls and turns its 180
+      towards the room (`firmware/patches/0004`, `0005`): most touches came
+      in the firmware's turns, met askew as the gyro drifted
 - [ ] Train a policy that beats the reference on held-out mazes, also as
       the C network
 - [ ] On the robot (the team's call): the policy in Styrmodul, switched on
