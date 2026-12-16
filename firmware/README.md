@@ -109,6 +109,25 @@ patch.
   none. On the same set: rank 39.2 -> 37.8 s, touches per finished run
   1.2 -> 0.8.
 
+- `0006-faster-turns.patch` (2026-12-16): turns on the spot at PWM 120
+  at least (`SM_TURN_SPEED`, was 100) and at most 170 (`SM_TURN_MAX_SPEED`,
+  was 145). The turns took about 9 s of the way back, as long as the
+  corridors. Firmware alone on validation seeds 1000-1199: rank score
+  37.8 -> 33.3 s, finished 93 -> 96 %. 145 at least was far worse (63 s),
+  255 at most no better (37.3 s). On the robot, 255 turned too far before
+  the heading came from the walls: try 170 there before trusting it.
+- `0007-steadier-corridors.patch` (2026-12-16): Kp no longer grows with the
+  speed (`SM_KP_REF_SPEED` 130 -> 0), the heading damping is stronger
+  (`SM_HEADING_DAMP_DDEG_PER_STEP` 3 -> 2), and the way back stops for a
+  turn at 16 cm as the search does (`SM_RETURN_FRONT_STOP_CM` 18 -> 16).
+  Demon's failures were mostly on the way back: at PWM 255 the doubled Kp
+  swung the robot up to 16 degrees when a wall came back, into wall ends
+  the sensors did not see. Seeds 1000-1199: 33.3 -> 30.5 s. On seeds
+  1200-1399, used for none of these choices, 0004 and 0005 alone against
+  all of 0004-0007: 35.9 -> 30.5 s, touches per finished run 0.80 -> 0.33,
+  stuck 13 -> 5 of 400. A stop closer than 16 cm was worse (14: 43 s): the
+  fork's tip, 18.9 cm from the centre, hits the wall ahead in the turn.
+
 ## The learned policy
 
 `policy/` is our own code, not the course repository's: the learned policy

@@ -1,0 +1,21 @@
+--- a/styrmodul/state_machine.h
++++ b/styrmodul/state_machine.h
+@@ -75,7 +75,7 @@
+ #define SM_DEFAULT_SPEED        90u   /* driving, manual and corridor */
+ #endif
+ #ifndef SM_TURN_SPEED
+-#define SM_TURN_SPEED          100u   /* rotating on the spot, at least */
++#define SM_TURN_SPEED          120u   /* rotating on the spot, at least; was 100 */
+ #endif
+ /* 1: autonomous turns rotate at the driving speed, within SM_TURN_SPEED ..
+  * SM_TURN_MAX_SPEED. 0: always SM_TURN_SPEED. */
+@@ -83,7 +83,8 @@
+ #define SM_TURN_FOLLOWS_SPEED    1
+ #endif
+ #ifndef SM_TURN_MAX_SPEED
+-#define SM_TURN_MAX_SPEED      145u   /* 255 turned too far */
++#define SM_TURN_MAX_SPEED      170u   /* 255 turned too far; 145 until the heading
++                                        * came from the walls (patches/0004) */
+ #endif
+ /* Fast turns end early by the angle turned in SM_TURN_LAG_TICKS at the rate
+  * of the last SM_TURN_RATE_WINDOW ticks: the heading arrives ~0.1 s late and

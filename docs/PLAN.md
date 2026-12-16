@@ -194,6 +194,9 @@ score is set against the firmware's own on the same mazes.
 - [x] (JG) Styrmodul sets its heading from the walls and turns its 180
       towards the room (`firmware/patches/0004`, `0005`): most touches came
       in the firmware's turns, met askew as the gyro drifted
+- [x] (JG) Faster turns, steadier corridors at speed and fewer failures
+      (`firmware/patches/0006`, `0007`): demon's way back swung into wall
+      ends at PWM 255
 - [ ] Train a policy that beats the reference on held-out mazes, also as
       the C network
 - [ ] On the robot (the team's call): the policy in Styrmodul, switched on
