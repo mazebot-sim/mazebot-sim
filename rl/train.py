@@ -53,12 +53,14 @@ import numpy as np
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback, CheckpointCallback
 from stable_baselines3.common.logger import CSVOutputFormat, Logger
+from stable_baselines3.common.utils import LinearSchedule
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor, VecNormalize
 
 from experiments import runfile, test_track
-from experiments.batch import MIXED_SIZES, parse_sizes
 from mazesim import firmware as fw
 from mazesim import sim
+from mazesim.mazes import SIZES as MIXED_SIZES
+from mazesim.mazes import parse_sizes
 from rl.env import Driver, MazeEnv
 
 GAMMA = 0.999        # an attempt is thousands of 25 ms steps; the way back's cost lies far ahead
@@ -74,6 +76,12 @@ NET_ARCH = {"pi": [fw.POLICY_H1, fw.POLICY_H2], "vf": [64, 64]}
 # (2026-12-12) the share finished fell from 61 % to 43 % in 0.5 M steps with
 # the noise still at 0.99. -2 is std 0.14: about +-17 PWM per side.
 LOG_STD_INIT = -2.0
+# The learning rate falls linearly from SB3's default to 0 over --steps. Held
+# at 3e-4, the first long run (runs/ppo-final, 2026-12-13) was best on the
+# validation mazes at 2.75 M steps and fell apart after 7.5 M: 70 % finished
+# against the firmware's 82 %. A resumed run goes on along the same line; a
+# larger --steps on resume stretches it, so the rate rises a little again.
+LEARNING_RATE = (3e-4, 0.0)       # at the start, at --steps
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -153,7 +161,7 @@ class TestTrack(BaseCallback):
     policy is the checkpoint of the same steps; the final model, one update
     later, gets the rows marked "final" (save_test_track()). A second or two
     per row; any checkpoint can be watched again later with
-    experiments.view --track test --policy <checkpoint>."""
+    experiments.view track:test --policy <checkpoint>."""
 
     def __init__(self, path: str, profiles, every: int, verbose: int = 0):
         super().__init__(verbose)
@@ -259,7 +267,7 @@ def main(argv=None):
                     "sizes": args.sizes, "randomise": args.randomise,
                     "save_every": args.save_every, "seed": args.seed, "gamma": GAMMA,
                     "n_steps": N_STEPS, "batch_size": BATCH_SIZE, "net_arch": NET_ARCH,
-                    "log_std_init": LOG_STD_INIT}
+                    "log_std_init": LOG_STD_INIT, "learning_rate": list(LEARNING_RATE)}
         config = {"settings": settings, "sessions": []}
         steps, done = settings["steps"], 0
     os.makedirs(out, exist_ok=True)
@@ -288,7 +296,9 @@ def main(argv=None):
         print(f"resuming {out} from {done} steps ({os.path.relpath(path, out)})", file=sys.stderr)
     else:
         envs = VecNormalize(envs, norm_obs=False, norm_reward=True, gamma=GAMMA)
+        start, end = settings.get("learning_rate", (3e-4, 3e-4))
         model = PPO("MlpPolicy", envs, n_steps=N_STEPS, batch_size=BATCH_SIZE, gamma=GAMMA,
+                    learning_rate=LinearSchedule(start, end, 1.0),
                     policy_kwargs={"net_arch": NET_ARCH, "log_std_init": settings.get("log_std_init", 0.0)},
                     seed=seed, device="cpu", verbose=0)
 

@@ -3,8 +3,15 @@ the robot's driving before a training can be set beside its driving after.
 
     uv run python -m experiments.test_track                          # the firmware: "before"
     uv run python -m experiments.test_track --policy runs/ppo1/model.zip
-    uv run python -m experiments.view --track test --start lift \\
+    uv run python -m experiments.view track:test --start lift \\
         --compare runs/test_track/firmware-safe.json.gz runs/test_track/ppo1-safe.json.gz
+
+--maze runs another maze by name (mazesim/mazes.py) in its place, e.g.
+the firmware of before a change, built with MAZEFW_DEFS, to show beside
+the firmware of after it:
+
+    MAZEFW_DEFS="..." uv run python -m experiments.test_track --maze val:1296 \\
+        --profiles demon --label "firmware as written"
 
 Writes runs/test_track/<label>-<profile>.json.gz for each run profile and
 prints its score. The label is "firmware", or the model's folder (runs/ppo1/
@@ -16,13 +23,14 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 
 from experiments import runfile
 from experiments.batch import PROFILES
-from mazesim import sim, tracks
+from mazesim import mazes, sim
 
 TRACK = "test"
-SEED = 1                      # the run's seed: sensor noise, the boards' clock offsets
+SEED = mazes.TRACK_SEED       # the run's seed: sensor noise, the boards' clock offsets
 OUT = os.path.join("runs", "test_track")
 FIELDS = ["outcome", "score", "timed", "search_time", "touches_search", "touches_return"]
 
@@ -36,10 +44,11 @@ def label_for(spec: str | None) -> str:
     return os.path.basename(os.path.dirname(os.path.abspath(spec))) if name == "model" else name
 
 
-def run(profile: str, policy=None, trace: bool = True) -> sim.RunResult:
-    """One run on the track. policy: None for the firmware alone, or what
-    sim.run() takes (rl.env.Driver)."""
-    return sim.run(tracks.track(TRACK), seed=SEED, profile=PROFILES[profile], trace=trace,
+def run(profile: str, policy=None, trace: bool = True, maze: str = f"track:{TRACK}") -> sim.RunResult:
+    """One run on the track, or another maze by name. policy: None for the
+    firmware alone, or what sim.run() takes (rl.env.Driver)."""
+    a = mazes.get(maze)
+    return sim.run(a.maze, seed=a.seed, profile=PROFILES[profile], p=a.robot, trace=trace,
                    policy=policy)
 
 
@@ -63,6 +72,7 @@ def main(argv=None):
     ap.add_argument("--profiles", default="safe,demon", help="comma-separated run profiles")
     ap.add_argument("--label", help="the name in the file name; default from --policy")
     ap.add_argument("--out", default=OUT, help="folder for the run files")
+    ap.add_argument("--maze", default=f"track:{TRACK}", help="another maze by name, e.g. val:1296")
     args = ap.parse_args(argv)
 
     label = args.label or label_for(args.policy)
@@ -72,9 +82,11 @@ def main(argv=None):
         model = rl_env.load(args.policy)
     for profile in args.profiles.split(","):
         policy = rl_env.Driver(model, PROFILES[profile]) if model is not None else None
-        result = run(profile, policy)
-        path = os.path.join(args.out, f"{label}-{profile}.json.gz")
-        runfile.save(path, result, {"track": TRACK}, label)
+        result = run(profile, policy, maze=args.maze)
+        stem = label if args.maze == f"track:{TRACK}" else f"{label}-{args.maze.replace(':', '-')}"
+        path = os.path.join(args.out, re.sub(r"[^\w.+-]+", "_", f"{stem}-{profile}") + ".json.gz")
+        where = {"track": TRACK} if args.maze == f"track:{TRACK}" else {"maze": args.maze}
+        runfile.save(path, result, where, label)
         print(f"{line(label, profile, result)}  -> {path}")
 
 

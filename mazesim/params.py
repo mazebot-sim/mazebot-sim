@@ -30,6 +30,12 @@ class RobotParams:
     accel_tau: float = 0.16           # estimate 2026-12-12: slowing from 255 to 90 under
                                       # power cost 160 ms x the speed shed (2026-11-18), the
                                       # lag of a 0.16 s first-order step; B2 not measured
+    reverse_tau: float = 0.03         # guess 2026-12-13 (B7): a side driven against its own
+                                      # motion, as when the firmware drives on out of a turn
+                                      # on the spot: the skidding tracks and the motor both
+                                      # brake it. Set so the firmware's turns end straight
+                                      # (0.16, as accel_tau, turned 1.5 deg too far and the
+                                      # left side swung the robot on); measure B7
     coast_tau: float = 0.10           # estimate 2026-12-12: between the firmware's 70 ms
                                       # (SM_OPENING_ROLLOUT_MS) and 0.16 s; B3 not measured
     brake_decel_max: float = 4.0      # estimate 2026-12-12 (range 3-5): from SM_LINE_TO_REAR_MM 0
@@ -145,7 +151,8 @@ RANDOMISED = {
     "speed_slope":         (0.92, 1.08, "scale"),  # guess: the battery's charge; measured within 3 %
     "accel_tau":           (0.10, 0.20, "set"),    # around the estimate 0.16 (B2 not measured);
                                                    # up to 0.20: the robot is up to speed quickly
-    "coast_tau":           (0.06, 0.16, "set"),    # around the estimate 0.10 (B3 not measured)
+    "coast_tau":           (0.06, 0.16, "set"),
+    "reverse_tau":         (0.02, 0.06, "set"),    # guess (B7 not measured)    # around the estimate 0.10 (B3 not measured)
     "brake_decel_max":     (3.0, 5.0, "set"),      # the estimate's own range
     ("pull_curve", "pull_curve_per_speed"): (0.6, 1.4, "scale"),  # runs spread 16.5-26 cm at PWM 90
     "spin_rate_slope":     (0.85, 1.15, "scale"),  # guess: the floor's grip

@@ -36,6 +36,10 @@ class PolicyInTheLoop(unittest.TestCase):
             self.assertEqual(out.state, 2)                       # STATE_CORRIDOR_PID
             self.assertEqual((out.left_dir, out.right_dir), (fw.DIR_FORWARD, fw.DIR_FORWARD))
         self.assertGreater(sum(o.left_pwm + o.right_pwm for o in used) / len(used) / 2, 90 + 60)
+        # Between two walls and with a side open (the firmware's heading hold).
+        sides = [(f.telemetry.left, f.telemetry.right) for f in r.trace if f.out.policy]
+        self.assertTrue(any(left > 25 or right > 25 for left, right in sides))
+        self.assertTrue(any(left <= 25 and right <= 25 for left, right in sides))
         # Turns, nodes and the pick-up stay the firmware's.
         self.assertTrue(any(not f.out.policy and f.out.state != 2 for f in r.trace))
 
@@ -102,12 +106,23 @@ class MazeEnvTest(unittest.TestCase):
         env.reset(options={"maze_seed": 1, "profile": "safe"})
         total, done = 0.0, False
         while not done:
-            _, reward, done, _, info = env.step(np.array([-1.0, 1.0]))        # slow, hard left: stuck
+            _, reward, done, _, info = env.step(np.array([-1.0, -1.0]))       # slow, hard right
             total += reward
-        self.assertEqual(info["outcome"], sim.STUCK)
-        self.assertLess(total, -rl_env.FAIL_PENALTY)
-        # The rest of the 10 minutes is charged too: failing early saves nothing.
-        self.assertLess(total, -(rl_env.FAIL_PENALTY + sim.MAX_ATTEMPT - info["time"]))
+        self.assertEqual(info["outcome"], sim.MISSED)
+        # At least FAIL_SCORE in all, whenever it failed: failing early saves nothing.
+        self.assertLessEqual(total, -rl_env.FAIL_SCORE + 1e-6)
+        env.close()
+
+    def test_failure_after_a_costly_attempt_costs_the_penalty_more(self):
+        env = rl_env.MazeEnv()
+        env.reset(options={"maze_seed": 1, "profile": "safe"})
+        env._return = -(rl_env.FAIL_SCORE + 30)                   # already past FAIL_SCORE
+        d = env._decision
+        result = sim.RunResult(outcome=sim.STUCK, score=None, timed=None, search_time=None,
+                               time=d.t - sim.START_AT, touches_search=d.touches, touches_return=0,
+                               profile=0, seed=1)
+        reward = env._end(d, result)[1]
+        self.assertAlmostEqual(reward, -rl_env.FAIL_PENALTY, places=6)
         env.close()
 
     def test_driver_runs_as_the_environment_steps(self):

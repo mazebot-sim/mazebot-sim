@@ -44,6 +44,7 @@ class TestTrain(unittest.TestCase):
             self.assertTrue(config["settings"]["randomise"])
             self.assertEqual(config["settings"]["log_std_init"], train.LOG_STD_INIT)
             self.assertEqual(config["settings"]["sizes"], "4x4-7x9")
+            self.assertEqual(config["settings"]["learning_rate"], list(train.LEARNING_RATE))
             self.assertEqual(len(config["sessions"]), 1)
             self.assertIn("commit", config["sessions"][0])
             self.assertIn("finished at 1024", config["sessions"][0]["stopped"])
@@ -64,6 +65,11 @@ class TestTrain(unittest.TestCase):
             self.assertEqual([s["from_steps"] for s in config["sessions"]], [0, 1024])
             self.assertTrue(os.path.exists(os.path.join(out, "progress.csv")))
             self.assertTrue(os.path.exists(os.path.join(out, "progress_2.csv")))
+            # The learning rate falls along one line over both sessions, to 0 at --steps.
+            model = PPO.load(os.path.join(out, "model.zip"), device="cpu")
+            self.assertEqual(model.lr_schedule(1.0), train.LEARNING_RATE[0])
+            self.assertEqual(model.lr_schedule(0.0), train.LEARNING_RATE[1])
+            self.assertAlmostEqual(model._current_progress_remaining, 1 - 3072 / 3072, places=2)
             steps = track_steps(out)
             self.assertEqual(steps[-1], "final")
             later = [int(v) for v in steps[4:-1]]                     # the resumed session goes on
@@ -72,7 +78,7 @@ class TestTrain(unittest.TestCase):
             with self.assertRaises(SystemExit):                  # a new run never overwrites one
                 in_dir(tmp, lambda: train.main(["--steps", "1024", "--envs", "1", "--name", "t"]))
 
-            row = batch.run_one(batch.Job("demon", 2, policy=os.path.join(out, "model.zip")))
+            row = batch.run_one(batch.Job("demon", "test:2", size="4x4", policy=os.path.join(out, "model.zip")))
             from experiments import validate
             validate.main([out, "--mazes", "1", "--confirm", "1", "--finalists", "1"])
             with open(os.path.join(out, "validation.csv")) as f:

@@ -7,7 +7,7 @@ confidence.
 
 ## Read first
 
-- `README.md`: what the project is.
+- `README.md`: what the project is; `docs/USAGE.md`: how to run it.
 - `docs/PLAN.md`: the tasks. Work only on a task listed there.
 - `docs/DESIGN.md`: how the parts fit together.
 - `docs/decisions.md`: what is already decided. Do not reopen a decision

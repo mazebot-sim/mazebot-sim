@@ -1,0 +1,34 @@
+--- a/styrmodul/state_machine.h
++++ b/styrmodul/state_machine.h
+@@ -253,7 +253,7 @@
+  * added to the PID's: 1 PWM step per this many ddeg. It brakes the swing
+  * towards the middle before an overshoot. 0: off. */
+ #ifndef SM_HEADING_DAMP_DDEG_PER_STEP
+-#define SM_HEADING_DAMP_DDEG_PER_STEP 3
++#define SM_HEADING_DAMP_DDEG_PER_STEP 2   /* 3 until the heading came from the walls */
+ #endif
+ /* Between two walls heading_ref moves 1/this of the way to the gyro each
+  * tick: 6.4 s, slow enough to ignore a short askew stretch, fast enough
+@@ -351,7 +351,7 @@
+ #define SM_LEFT_TURN_FRONT_STOP_CM  16u
+ #endif
+ #ifndef SM_RETURN_FRONT_STOP_CM
+-#define SM_RETURN_FRONT_STOP_CM     18u   /* way back: stop for a turn at a wall */
++#define SM_RETURN_FRONT_STOP_CM     16u   /* way back: stop for a turn at a wall; was 18 */
+ #endif
+ /* No finish line this far after the entrance's walls end: stop, the run
+  * counts as stopped early. */
+@@ -408,10 +408,11 @@
+ uint16_t sm_opening_drive_ticks(uint8_t lag_speed, uint8_t drive_speed, uint16_t target_mm);
+ /* The corridor PID's Kp at this driving speed: Kp * speed / SM_KP_REF_SPEED
+  * above SM_KP_REF_SPEED, so the robot corrects over about the same distance
+- * at any speed (0: off). */
++ * at any speed (0: off). Off: at PWM 255 the doubled Kp swung the robot up
++ * to 16 degrees when a wall came back, into wall ends it could not see. */
+ uint16_t sm_speed_kp(uint16_t kp, uint8_t speed);
+ #ifndef SM_KP_REF_SPEED
+-#define SM_KP_REF_SPEED  130u
++#define SM_KP_REF_SPEED    0u   /* was 130 */
+ #endif
+ /* Start-up gains, Q8.8: Kp 2, Ki 0, Kd 0.8 (the GUI's "Standard"). */
+ #ifndef SM_DEFAULT_KP

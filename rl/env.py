@@ -3,8 +3,9 @@ robot's real firmware in the loop and a policy driving its corridors.
 
 The firmware runs the attempt as on the robot: it searches, stops and
 rotates at nodes, picks the object up, backs out and drives the route back.
-Wherever it would drive a corridor with its PID (both walls, forward, not
-braking for an opening or the finish), it asks the policy, every 25 ms
+Wherever it drives a corridor forward (with its PID between two walls, or
+holding its heading with a side open; not braking for an opening, a wall or
+the finish, nor on the goal's tape), it asks the policy, every 25 ms
 Styrmodul step (firmware/sim_api.c). Each such step is one step here. The
 policy builds on the PID: its action corrects the PID's PWM, so an action
 of 0 drives as the firmware does. While it drives, demon's active wall
@@ -34,10 +35,10 @@ by the same C code that would run there (policy_observe()), Q12 / 4096:
 Reward, the competition's score with the sign turned (docs/decisions.md):
 minus the timed way back in seconds, minus 5 for every wall touch over the
 whole attempt, minus SEARCH_TIME_WEIGHT per second of search. An attempt
-that does not finish costs as if the clock had run on to the attempt's
-limit (10 minutes), plus FAIL_PENALTY: failing is then never cheaper than
-finishing, and failing early never cheaper than failing late, so the policy
-cannot learn to crash to cut a bad attempt short. A finished episode's
+that does not finish costs FAIL_SCORE in all, as validation ranks it
+(experiments/validate.py), or FAIL_PENALTY more than it had cost so far if
+that is more: failing early is never cheaper than failing late, so the
+policy cannot learn to crash to cut a bad attempt short. A finished episode's
 reward is -(score + SEARCH_TIME_WEIGHT * search time), the search counted
 from the first policy step (reset()'s info["t"]).
 """
@@ -49,10 +50,10 @@ from typing import ClassVar
 import gymnasium as gym
 import numpy as np
 
-from experiments.batch import COLS, ROWS, TRAIN_SEED_START, draw_size, parse_sizes
 from mazesim import firmware as fw
 from mazesim import maze as mz
 from mazesim import sim
+from mazesim.mazes import TRAIN_SEED_START, draw_size, parse_sizes
 from mazesim.params import G05, RobotParams, randomised
 
 PWM_FLOOR = 30                # policy.h POLICY_PWM_FLOOR; guess: well above pwm_start (9)
@@ -60,7 +61,14 @@ PWM_MAX = 255
 PID_OUTPUT_LIMIT = 127        # policy.h POLICY_STEER_MAX, styrmodul/pid.h: the PID's largest steering
 SPEED_MAX = 128               # policy.h POLICY_SPEED_MAX: speed 1.0 adds this to both sides
 SEARCH_TIME_WEIGHT = 0.05     # per second of search: not scored, only kept from crawling
-FAIL_PENALTY = 100.0          # an attempt that does not finish, worse than any finished score
+# An attempt that does not finish costs FAIL_SCORE in all, at least FAIL_PENALTY
+# more than it had cost. Until 2026-12-14 it cost the rest of the 10 minutes
+# plus 100, about 650 s: 97 % of the spread of the returns came from the few
+# failures, mostly the firmware's own (stuck while searching), and the
+# seconds a policy saves were lost in it (docs/decisions.md).
+FAIL_SCORE = 120.0            # s, as experiments/validate.py FAIL_SCORE
+FAIL_PENALTY = 20.0           # s: failing is never cheaper than going on
+COLS, ROWS = 4, 4              # an episode's maze unless sizes are given
 TRAIN_SEEDS = 10_000_000      # training mazes: TRAIN_SEED_START + 0..TRAIN_SEEDS-1
 NO_WALL = 2.0                 # m: the observation for "nothing in range"
 OBS_SIZE = fw.POLICY_OBS
@@ -98,7 +106,7 @@ class MazeEnv(gym.Env):
                  cols: int = COLS, rows: int = ROWS, max_attempt: float = sim.MAX_ATTEMPT,
                  sizes: str | None = None, randomise: bool = False):
         """sizes: e.g. '4x4-7x9', each episode its maze's size drawn in the
-        range (experiments/batch.py parse_sizes()); None: always cols x rows.
+        range (mazesim/mazes.py parse_sizes()); None: always cols x rows.
         randomise: each episode draws the robot's uncertain values anew
         around p (mazesim/params.py RANDOMISED)."""
         self.randomise = randomise
@@ -136,6 +144,7 @@ class MazeEnv(gym.Env):
                 if "maze_seed" in options:
                     raise RuntimeError(f"maze {self.maze_seed}: no corridor for the policy") from None
         self._decision = decision
+        self._return = 0.0           # the rewards of this episode so far
         info = self._info()
         info["t"] = decision.t       # the search before the first policy step is not in any reward
         return self._obs(decision), info
@@ -148,6 +157,7 @@ class MazeEnv(gym.Env):
             self._steps = None
             return self._end(prev, done.value)
         reward = self._reward(prev, decision.t, decision.touches, decision.t_lift)
+        self._return += reward
         self._decision = decision
         return self._obs(decision), reward, False, False, self._info()
 
@@ -169,8 +179,8 @@ class MazeEnv(gym.Env):
         t_lift = sim.START_AT + result.search_time if result.search_time is not None else None
         reward = self._reward(prev, t_end, result.touches_search + result.touches_return, t_lift)
         if result.outcome != sim.FINISHED:
-            # As if the clock ran on to the limit: no gain in failing early.
-            reward -= FAIL_PENALTY + max(0.0, sim.START_AT + self.max_attempt - t_end)
+            cost = -(self._return + reward)          # what the attempt has cost so far
+            reward -= max(FAIL_SCORE - cost, FAIL_PENALTY)
         info = self._info()
         info.update(outcome=result.outcome, score=result.score, timed=result.timed, time=result.time,
                     search_time=result.search_time, touches_search=result.touches_search,

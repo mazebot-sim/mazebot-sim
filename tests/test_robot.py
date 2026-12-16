@@ -49,6 +49,21 @@ class TestRobot(unittest.TestCase):
         self.assertLess(abs(s.v_left), 0.001)
         self.assertLess(s.x, 0.05)                         # a few cm of roll-out
 
+    def test_a_side_driven_against_its_motion_stops_fast(self):
+        """Out of a left turn on the spot, both sides forward: the backing
+        left side stops within reverse_tau's few steps, then speeds up as
+        any side does (accel_tau)."""
+        spin = RobotState(v_left=-0.3, v_right=0.3)
+        as_accel = replace(G05, reverse_tau=G05.accel_tau)
+        s = run(spin, (90, FORWARD, 90, FORWARD), 0.1)
+        self.assertGreater(s.v_left, 0.0)
+        self.assertLess(run(spin, (90, FORWARD, 90, FORWARD), 0.1, as_accel).v_left, 0.0)  # still backing
+        swing = run(spin, (90, FORWARD, 90, FORWARD), 0.5).theta
+        self.assertLess(swing, run(spin, (90, FORWARD, 90, FORWARD), 0.5, as_accel).theta)
+        ahead = run(RobotState(), (90, FORWARD, 90, FORWARD), 0.1)
+        self.assertAlmostEqual(ahead.v_left, run(RobotState(), (90, FORWARD, 90, FORWARD), 0.1,
+                                                 replace(G05, reverse_tau=1.0)).v_left)
+
     def test_backing_uses_the_reverse_gain(self):
         s = run(RobotState(), (150, BACKWARD, 150, BACKWARD), 2.0)
         self.assertAlmostEqual(s.v_left, -robot.pwm_to_speed(150), places=2)
