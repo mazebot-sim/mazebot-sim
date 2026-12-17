@@ -50,6 +50,8 @@ The AI then improved the fixed firmware further (27.6 → 26.9 s).
   in every run, so the network cannot rely on one exact robot.
 - **Fair evaluation:** separate mazes for training, validation and test.
 - **Embedded AI:** 1 698 weights in 3.4 KB of flash, with no floating point.
+  One step takes 13 ms of the robot's 25 ms control cycle, with the inner
+  loop in AVR assembly.
 
 ## The simulator
 
