@@ -174,7 +174,8 @@ and their mean score, mixed sizes; as measured 92 % 38.1 s and 86 % 51.5 s):
 
 ## README results
 
-The README's chart and table (2026-12-16): the test mazes, values drawn,
+The chart `docs/images/results.png` and the table below it (2026-12-16;
+the README shows demon alone, see below): the test mazes, values drawn,
 safe and demon, each firmware patch from 0004 on switched on in turn, then
 the learned policy (`runs/steady`, the checkpoint chosen per profile).
 
@@ -204,6 +205,23 @@ uv run python -m experiments.results_chart docs/images/results.png
 | + 0007 steadier corridor PID | 28.9 s | 98 % | 0.29 | 25.6 s |
 | + learned policy | 28.7 s | 98 % | 0.36 | 25.1 s |
 
+The README shows demon alone (2026-12-17). The same 100 test mazes, the
+firmware steps rerun with the commands above and `--profiles demon`:
+
+| Demon | Score per attempt | Finished | Touches per finished | Way back |
+|---|---|---|---|---|
+| Before 0004-0007 (with 0001-0003) | 46.0 s | 88 % | 2.12 | 25.3 s |
+| + 0004 heading from the walls | 39.6 s | 91 % | 1.37 | 24.8 s |
+| + 0005 180 towards the room | 38.0 s | 90 % | 0.88 | 24.5 s |
+| + 0006 faster turns | 32.9 s | 94 % | 0.89 | 22.9 s |
+| + 0007 steadier corridor PID | 27.6 s | 97 % | 0.30 | 23.2 s |
+| + learned policy (Python model) | 26.9 s | 97 % | 0.40 | 22.0 s |
+
+The policy's 97 % is worked out from its score, touches and way back, not
+read from its batch file (`batch_readme_ai_demon.csv`). In safe the score
+went from 45.5 s to 30.1 s with the four fixes and 30.5 s with the policy,
+the touches from 1.95 to 0.28 and 0.31.
+
 The GIF (`docs/images/before-after.gif`) sets the firmware and simulator
 as pushed before this work (`origin/main` at 38448bd, run in its own
 worktree and saved with `experiments.runfile`) against the fixed firmware
@@ -221,4 +239,4 @@ uv run python -m experiments.view val:1280 --profile demon --speed 2 --fps 20 --
 
 The same with `--theme dark --save docs/images/before-after-dark.gif` makes
 the GIF for dark pages; `results_chart` writes `results-dark.png` beside
-`results.png`. The README picks them by the reader's theme (`<picture>`).
+`results.png`. The README picks its GIF by the reader's theme (`<picture>`).
