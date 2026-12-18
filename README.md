@@ -72,11 +72,14 @@ small bugs and room for improvement that we had not seen on the track:
 3. **Slow turns:** they are now about 20 % faster.
 4. **Swinging at full speed:** the PID gain no longer grows with the speed.
 
-## Limits
+## On the real track
 
-All results are from the simulator, driving back at full power. The fixes
-and the network have not been tested on the real track yet. In the robot's
-slower *safe* mode, the fixes help almost as much but the network adds nothing.
+We have run the fixes and the network on the real robot, and it drove the
+track clearly faster than with the old firmware. As expected when moving from
+simulation to reality, the gain was somewhat smaller than in the simulator.
+Some of the simulator's values are still estimates, and more measurements on
+the robot would close more of that gap. We did not time those runs, so the
+numbers above are from the simulator.
 
 ## Run it
 
@@ -93,5 +96,6 @@ More: [usage](docs/USAGE.md) · [design](docs/DESIGN.md) ·
 
 Damin Hadziselimovic and Jakob Gerell
 
-The robot was built by our project team in the course TSEA29 at Linköping
-University.
+The robot and its original firmware were built by our project team in the
+course TSEA29 at Linköping University. The simulator, the AI training and the
+firmware fixes are our own side project, done after the course.
