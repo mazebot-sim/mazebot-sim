@@ -96,5 +96,6 @@ More: [usage](docs/USAGE.md) · [design](docs/DESIGN.md) ·
 
 Damin Hadziselimovic and Jakob Gerell
 
-The robot was built by our project team in the course TSEA29 at Linköping
-University.
+The robot and its original firmware were built by our project team in the
+course TSEA29 at Linköping University. The simulator, the AI training and the
+firmware fixes are our own side project, done after the course.
