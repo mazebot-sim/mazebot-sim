@@ -168,8 +168,8 @@ void ctrl_step(sim_t *s, int32_t out[8])
 }
 
 /*
- * A learned policy on top of the corridor PID (rl/, docs/PLAN.md
- * milestone 4): its action corrects the PID's PWM (policy_pwm()). It drives
+ * A learned policy on top of the corridor PID (rl/): its action corrects
+ * the PID's PWM (policy_pwm()). It drives
  * only in STATE_CORRIDOR_PID, forward, and not while the firmware brakes for
  * an opening, a wall or the finish, nor on the goal's tape: between two walls,
  * where it corrects the PID, and with a side open, where it corrects the

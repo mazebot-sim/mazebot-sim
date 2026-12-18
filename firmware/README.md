@@ -1,8 +1,8 @@
 # Firmware
 
 `vendor/` is a copy of the robot's control logic from the course repository
-(TSEA29, LiU's GitLab, private), so the simulator can run the real code. Use
-of the code is approved (`docs/decisions.md` 2026-11-21).
+(TSEA29, LiU's GitLab, private), so the simulator can run the real code. It
+is included with permission and not covered by our license (`LICENSE`).
 
 | | |
 |---|---|
@@ -22,17 +22,17 @@ Only the `.c` and `.h` files: not the hardware code, the course Makefiles or
 the course's tests. The code builds on a Mac with plain `cc -std=c99` and no
 warnings.
 
-## Never edit `vendor/` by hand
+## Updating `vendor/`
 
-Change the code in the course repository, then copy it again:
+`vendor/` is an exact copy and is never edited by hand. To copy it again
+from the course repository:
 
 ```
 firmware/update.sh /path/to/TSEA29projekt/code
 ```
 
 The script replaces `vendor/` and prints the source commit and whether the
-copied files had uncommitted changes. Write both in the table above, in the
-same pull request.
+copied files had uncommitted changes, for the table above.
 
 It also wraps every `#define` with a value in `styrmodul` and `sensormodul`
 in `#ifndef`, so a build can change a setting without touching the code,
@@ -58,11 +58,10 @@ Without `MAZEFW_DEFS` the next run builds the firmware's own values again.
 
 ## Patches
 
-`patches/*.patch` are fixes we found in the simulator and have not yet
-made in the course repository. The Makefile builds from `build/src`, a copy
-of `vendor/` with the patches applied in order, so `vendor/` stays an exact
-copy. Once a fix is in the course repository, run `update.sh` and delete its
-patch.
+`patches/*.patch` are the fixes we found in the simulator. The Makefile
+builds from `build/src`, a copy of `vendor/` with the patches applied in
+order, so `vendor/` stays an exact copy. All of them are also in the course
+repository's branch `ai-policy` (see the end of this file).
 
 - `0001-reversed-turn-blanks-other-side.patch` (2026-12-12): after backing
   out of the goal to a node, facing the goal, a 90° turn blanked the side
@@ -131,34 +130,31 @@ patch.
 ## The learned policy
 
 `policy/` is our own code, not the course repository's: the learned policy
-for the corridors as Styrmodul would run it (`docs/decisions.md`
-2026-12-12). Integers only (Q12), weights in flash on the AVR, plain C99.
+for the corridors as Styrmodul runs it. Integers only (Q12), weights in flash on the AVR, plain C99.
 `policy_observe()` builds what the policy is shown from Styrmodul's own
 state, `policy_act()` runs the network and `policy_pwm()` adds its answer,
 a speed and a steering correction, to the PID's PWM: no correction drives
 as the firmware does. Training takes its observation from the same code, and
 `sim_api.c` (`ctrl_step_net()`) runs the network in the simulator, so the
-batch scores the code the robot would run (`experiments/batch.py --policy
+batch scores the code the robot runs (`experiments/batch.py --policy
 ... --c`). `rl/export.py` writes a trained model's weights as
 `policy_net.c`.
 
-To try it on the robot, in the course repository's Styrmodul:
+On the robot, in the course repository's branch `ai-policy` (2026-12-17),
+Styrmodul has patches 0001-0007 and the policy, with the network from
+`runs/steady/best_demon.zip`, driving in demon only:
 
-- add `policy.c`, `policy.h` and a `policy_net.c`;
-- keep the rear distance from `MSG_TELEMETRY` in `main.c`, as `pi_forward()`
-  here does (`main.c` drops it today);
-- where the state machine drives a corridor with the PID, correct the
-  PID's PWM with the policy and count the distances with the result, as
-  `ctrl_step_policy()` in `sim_api.c` does; switched on by a run profile,
+- `policy.c`, `policy.h` and `policy_net.c` are added;
+- `main.c` keeps the rear distance from `MSG_TELEMETRY`, as `pi_forward()`
+  here does;
+- where the state machine drives a corridor with the PID, the policy
+  corrects the PID's PWM and the distances are counted with the result, as
+  `ctrl_step_policy()` in `sim_api.c` does; a run profile switches it on,
   so the PID stays;
-- set `policy_drives` while the policy drives (`patches/0003`), so demon's
-  active wall brake does not fight the policy's speed;
+- `policy_drives` is set while the policy drives (`patches/0003`), so
+  demon's active wall brake does not fight the policy's speed;
 - one tick with the policy takes at most 104 000 cycles, 13.0 ms of the
   25 ms step at 8 MHz (1.1 ms without), counted in simavr. The multiply
   loop is AVR assembly in `policy.c`: in C, avr-gcc took 23 ms. On a
   laptop the C loop runs, and the answers are the same integers (2000
   observations checked on both).
-
-All of this is done in the course repository's branch `ai-policy`
-(2026-12-17): patches 0001-0007 and the policy in Styrmodul, with the
-network from `runs/steady/best_demon.zip`, driving in demon only.

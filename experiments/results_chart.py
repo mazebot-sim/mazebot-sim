@@ -1,15 +1,15 @@
-"""The README's results chart (docs/images/results.png): every firmware fix
-in turn, then the learned policy, on the test mazes.
+"""A results chart: every firmware fix in turn, then the learned policy, on
+the test mazes (docs/reference.md, "README results").
 
 Each step is a batch file in runs/. The firmware steps switch the later
 patches off with MAZEFW_DEFS (the commands are in docs/reference.md,
 "README results"); the policy step is one batch per profile with its
 chosen checkpoint:
 
-    uv run python -m experiments.results_chart docs/images/results.png
+    uv run python -m experiments.results_chart runs/results.png
 
 It writes two images with no background: results.png for light pages and
-results-dark.png for dark ones (the README picks one by the reader's theme).
+results-dark.png for dark ones, and prints the numbers.
 """
 from __future__ import annotations
 
@@ -85,7 +85,7 @@ def draw(plt, sums: list[dict], theme: str, path: str) -> None:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("out", help="the image to write, e.g. docs/images/results.png")
+    ap.add_argument("out", help="the image to write, e.g. runs/results.png")
     ap.add_argument("--runs", default="runs", help="folder of the batch files")
     args = ap.parse_args(argv)
 

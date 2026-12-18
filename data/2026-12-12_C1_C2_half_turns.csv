@@ -1,5 +1,5 @@
 # C1, C2: half a turn (180 degrees) on the spot, one run per case, with the 10 % trim
-# battery: not noted (not modelled, docs/decisions.md 2026-12-12)   floor: lab   load: none
+# battery: not noted (not modelled)   floor: lab   load: none
 # how: GUI at PWM 90 (manual rotation runs at PWM 100) and 255; time for the half turn, start and stop
 # included; slide = sideways offset of the centre from where it started, + to the robot's left
 pwm,direction,turns,time_s,slide_cm

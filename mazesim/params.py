@@ -70,7 +70,7 @@ class RobotParams:
     # The left side gets further than the right while skidding: the robot slid
     # ~5 cm to its right in any half turn (floor-cross test 2026-11-19, before
     # the 10 % trim); with the trim 0.2-3 cm (2026-12-12, one run per case).
-    # Fitted in milestone 3; 1.0 means no slide.
+    # Not fitted; 1.0 means no slide.
     rotation_left_gain: float = 1.0
 
     # --- Sensors ---
@@ -140,7 +140,7 @@ class RobotParams:
 G05 = RobotParams()
 
 
-# --- Randomised while training (docs/PLAN.md milestone 4) ---
+# --- Randomised while training (rl/) ---
 # A policy trained on one set of values learns those values; the guessed and
 # estimated ones may well be off on the robot. Each training attempt draws
 # them anew in these ranges, so the policy has to cope with all of them.

@@ -1,6 +1,6 @@
 /*
- * A learned policy for the corridors, to run on Styrmodul in place of the
- * corridor PID (docs/PLAN.md milestone 4, docs/decisions.md 2026-12-12).
+ * A learned policy for the corridors, run by Styrmodul on top of the
+ * corridor PID.
  *
  * Integers only: the ATmega1284P has no floating point. Every number is Q12,
  * a 16-bit integer counting 1/4096 (POLICY_ONE is 1.0). The network is a
@@ -10,12 +10,12 @@
  *
  * The same code runs in the simulator (firmware/sim_api.c) and in training
  * (the observation), so what the policy learns is what the robot computes.
- * Our own code, not the course repository's: it goes into Styrmodul when
- * the team decides to try it on the robot.
+ * Our own code, not the course repository's: Styrmodul runs it in the course
+ * repository's branch ai-policy (firmware/README.md).
  *
  * The policy builds on the corridor PID rather than replacing it: its
  * action is a correction added to the PID's own PWM, so an action of 0
- * drives exactly as the firmware does (docs/decisions.md 2026-12-12).
+ * drives exactly as the firmware does.
  *
  * One step, every 25 ms while the firmware drives a corridor, after the
  * PID has computed its PWM:

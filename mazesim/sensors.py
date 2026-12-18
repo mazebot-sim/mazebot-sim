@@ -1,9 +1,8 @@
 """The robot's sensors as Sensormodul reports them: the five IR distances in
 metres (None for "no wall") and the gyro's heading.
 
-Until the firmware is in the loop (docs/decisions.md 2026-12-12) the
-simulator gives finished distances, what the telemetry carries, instead of
-the ADC values DESIGN.md plans for. Each IR sensor:
+The simulator gives finished distances, what the telemetry carries, rather
+than raw ADC values. Each IR sensor:
 
 - casts a ray from its face (positions from params.py) to the nearest wall;
 - measures once per its own period (16 ms short range, 38 ms long range),

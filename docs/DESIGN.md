@@ -1,14 +1,12 @@
 # Design
 
-How the simulator works, from a random maze to a result, and how we build
-it. The tasks are in [`PLAN.md`](PLAN.md); choices still open are at the end
-of this file.
+How the simulator works, from a random maze to a result.
 
 ## One run
 
 A run puts the simulated robot at the entrance of a maze, presses Start, and
 lets the real firmware drive until it is back out with the object, fails, or
-runs out of time. Everything else (validation, statistics, tuning, learning)
+runs out of time. Everything else (statistics, validation, learning)
 is many runs.
 
 ```
@@ -27,47 +25,40 @@ is many runs.
 ```
 
 The two C boxes are the robot's own code, unchanged except for the fixes in
-`firmware/patches/` that are not yet in the course repository. The
+`firmware/patches/`. The
 simulator replaces what is around them: the hardware, the Pi's forwarding,
 and the world.
 
 ## The parts
 
-### Maze (`mazesim/maze.py`, exists)
+### Maze (`mazesim/maze.py`)
 
 Random mazes following the track rules: 40 cm cells (corridor width
 random per maze, 38–42 cm), a tree, at most one
 four-way crossing, the goal at a dead end. A seed gives the same maze every
 time. Walls are line segments.
 
-### Motion model (`mazesim/robot.py`, exists)
+### Motion model (`mazesim/robot.py`)
 
 Each side follows its commanded speed (from the measured speed line) with a
 first-order lag; driving, it pulls to the right on a curve that grows with
 speed (measured forward and backing, 2026-12-12); rotation on the spot can
-slide sideways; backing has its
-own speed factor until it is measured (B6), since the firmware backs out of
-the goal's dead end in every profile (since 2026-12-03). Collision
-(`mazesim/walls.py`, exists): the robot's outline, two rectangles from
+slide sideways; backing has its own speed factor (measured, B6), since the
+firmware backs out of the goal's dead end in every profile. Collision
+(`mazesim/walls.py`): the robot's outline, two rectangles from
 `params.py` (the body and the fork), against the wall segments.
 
-### Sensor physics (`mazesim/sensors.py`, exists in centimetres)
+### Sensor physics (`mazesim/raw.py`)
 
-Until the firmware is in the loop, `sensors.py` gives what Sensormodul
-reports instead (decisions.md 2026-12-12): each IR distance in metres or
-"no wall", from a ray, with noise growing with the distance squared, each
-sensor measuring at its own period and reported `sensor_lag` late; and the
-heading since the start, with the gyro's drift, scale error and noise. The
-ADC layer below is what the firmware will need.
-
-The simulator produces what the sensor board's ADC and gyro would read, not
+The simulator produces what the sensor board's ADC and gyro read, not
 finished centimetres, so Sensormodul's real filtering and linearisation run
 on them and the lag appears by itself instead of being a fitted 150 ms.
+(`mazesim/sensors.py` gives finished distances in metres instead, for the
+stand-in driver in `experiments/drive_path.py`.)
 
 - **IR:** a ray from each sensor's position (A3) to the nearest wall, turned
-  into an ADC value by the sensor's curve, plus noise. First version: the
-  inverse of Sensormodul's own calibration tables; later, the curve measured
-  in S1. Each sensor holds its value between its own measurements
+  into an ADC value through Sensormodul's own calibration table read
+  backwards, plus noise. Each sensor holds its value between its own measurements
   (GP2Y0A41: ~16 ms, GP2Y0A02: ~38 ms, data sheets). Five sensors: left,
   right, front-left and rear short range, front-right long range.
 - **Gyro:** the true turn rate in raw units (15.625 mdeg/s per LSB), plus a
@@ -80,8 +71,7 @@ on them and the lag appears by itself instead of being a fitted 150 ms.
   finish hard to hit, so the detectors' spacing and the line's ends must be
   exact.
 - **Rear IR:** a fifth IR sensor at the back (fitted 2026-11-27), like the
-  side sensors. The firmware does not use it yet, but it is in the
-  telemetry, so it is simulated with the others.
+  side sensors. The state machine does not use it; the learned policy does.
 
 ### Firmware in the loop (`firmware/`, `mazesim/firmware.py`)
 
@@ -92,7 +82,7 @@ on them and the lag appears by itself instead of being a fitted 150 ms.
   never needs to know the layout of the C structs:
   `sim_new()`, `sim_free()`, `sim_start(speed, profile)`,
   `sens_step(raw readings)` and `sens_telemetry()`, `pi_forward()`,
-  `ctrl_step() → motors, fork, phase, lifted, state` (exists).
+  `ctrl_step() → motors, fork, phase, lifted, state`.
   It does what the two `main.c` files do around the logic, and nothing more;
   compare them when updating the vendored copy.
 - `firmware/Makefile` builds one shared library (`.dylib` on macOS, `.so` on
@@ -130,7 +120,7 @@ Track measures are constants in `mazesim/maze.py`.
   narrower than the robot's ~11 cm tape sensor [2.6, figure 1]. Sensormodul
   reports it only when at least 5 of the 11 detectors see tape, so the robot
   must cross within about ±3 cm of the corridor's middle or miss the line.
-  The simulator must model this; the firmware holds the robot 2 cm left of
+  The simulator models this; the firmware holds the robot 2 cm left of
   the middle (`SM_CENTRE_LEFT_CM`).
 - The robot starts wholly behind the start line, pointing in [4.1].
 - The object sits on a table in the middle of a dead end's end, the same
@@ -162,7 +152,7 @@ the robot carry on after one, as on the track:
 
 ### The result of a run (`mazesim/sim.py`)
 
-`run(maze, seed, profile, speed, params, trace=False) → RunResult` (exists):
+`run(maze, seed, profile, speed, params, trace=False) → RunResult`:
 
 - **outcome:** `finished`, or why not: `short` (the firmware said done
   short of the line), `missed` (lifted without the object), `stuck`,
@@ -176,43 +166,31 @@ the robot carry on after one, as on the track:
 
 ### Fast without graphics, a viewer to watch
 
-The simulator core (`mazesim/`) never imports matplotlib; batches, tuning
-and training run without drawing and without a trace. What keeps it fast:
+The simulator core (`mazesim/`) never imports matplotlib; batches and
+training run without drawing and without a trace. What keeps it fast:
 
 - **Only nearby walls** go into the ray and collision checks (a lookup by
   cell), not all of the maze's walls. Rays are the most frequent work.
 - **One run per core** (`multiprocessing`), the same seeds for every
   comparison.
 - **Stop early:** a run ends as soon as its outcome is known.
-- **Measure before optimising:** `cProfile` on one run. If Python is still
-  too slow, the motion and ray code moves to C next to the firmware.
+- **Measured before optimised:** `cProfile` on one run showed where the
+  time went.
 
 To watch a result, `experiments/view.py` reruns one maze with the trace on
 and animates it (matplotlib): the maze, the robot outline, the sensor rays,
 the firmware state and the path, with pause and step. A run is fully decided
-by its maze seed, run seed and parameters, so anything from a batch, a
-tuning result or a trained policy can be replayed exactly without saving
+by its maze seed, run seed and parameters, so anything from a batch or a
+trained policy can be replayed exactly without saving
 traces; `--save run.mp4` writes a video instead. A saved GIF is cropped
 to what is drawn and compressed with gifsicle when it is installed
 (`brew install gifsicle`); `--fps` and `--width` trade smoothness and
 sharpness for size.
 
-## Validation (dropped 2026-12-12: nothing is filmed or logged)
-
-1. Log the robot on the track: telemetry from the GUI plus a video from
-   above. The GUI does not log to file yet; adding a CSV log comes first.
-2. Rebuild the logged track as a maze, start the simulator in the same place,
-   and run.
-3. Compare: where it stopped before walls and at openings, angles after
-   turns, offset from the centreline in corridors, the telemetry itself.
-4. Fit the guessed parameters (`accel_tau`, `track_width_eff`,
-   `rotation_left_gain`, sensor noise) until it agrees, and report what
-   still does not, in numbers.
-
-## Many runs (milestones 3 and 4)
+## Many runs
 
 - **Mazes by name** (`mazesim/mazes.py`): `test:N` (seeds 1-100, the
-  score), `val:N` (1000-1399, choosing and tuning) and `track:NAME` (the
+  score), `val:N` (1000-1399, choosing) and `track:NAME` (the
   hand-built tracks, `demo` for showing the project). A seed decides the
   maze, its size and the robot's uncertain values, so every tool runs the
   same attempt for the same name; training draws from 100 000 up.
@@ -220,13 +198,10 @@ sharpness for size.
   same for every comparison, one process per core, results to `runs/` as
   CSV. Output: share
   of finished runs, score, wall touches, and why the others failed.
-- **Tuning** (`experiments/tune.py`, dropped 2026-12-12): the firmware's `#define`s become
-  compile-time options (`-DSM_APPROACH_CM=55`; `update.sh` wraps each in
-  `#ifndef` when it copies the code), one library per parameter set, cached
-  by its values. An optimiser (Optuna) picks the values; the
-  score is the competition score over the batch, with failed runs counted
-  as a large penalty.
-- **Learning** (`rl/`, milestone 4): a Gymnasium environment around a whole
+- **Firmware settings:** the firmware's `#define`s are compile-time options
+  (`-DSM_APPROACH_CM=55`; `update.sh` wraps each in `#ifndef` when it copies
+  the code), set with `MAZEFW_DEFS`, one library per setting.
+- **Learning** (`rl/`): a Gymnasium environment around a whole
   attempt with the firmware in the loop. While the firmware drives a
   corridor, the policy corrects the PID's PWM every 25 ms (speed and
   steering added to the PID's own, so no correction drives as the firmware
@@ -235,8 +210,8 @@ sharpness for size.
   the pick-up. The policy drives in `CORRIDOR_PID`, forward, not while
   the firmware brakes for an opening, a wall or the finish, nor on the
   goal's tape: between two walls it corrects the PID, with a side open the
-  firmware's heading hold (`firmware/sim_api.c`, `ctrl_step_policy()`). While it drives, demon's active wall brake is off
-  (`firmware/patches/0003`): the speed up to the firmware's stop at a node
+  firmware's heading hold (`firmware/sim_api.c`, `ctrl_step_policy()`).
+  While it drives, demon's active wall brake is off (`firmware/patches/0003`): the speed up to the firmware's stop at a node
   is the policy's. The firmware's distance estimates count from its
   motor commands, so the distances it counted at the end of a policy step
   are redone with the policy's PWM, as on a robot that runs the policy.
@@ -252,49 +227,41 @@ sharpness for size.
   and `--resume` goes on from its newest checkpoint. Each attempt draws
   the robot's uncertain values anew (`mazesim/params.py RANDOMISED`), so
   the policy cannot fit the guesses. The best checkpoint is chosen on
-  validation mazes (seeds 1000–1399, `experiments/validate.py`), one for both profiles and one per profile; the test
-  mazes 1–100 then score only that one (`experiments/evaluate.py`). The policy is
-  built to run on Styrmodul: a 32 + 32 network in integers in C
+  validation mazes (seeds 1000–1399, `experiments/validate.py`), one for
+  both profiles and one per profile; the test mazes 1–100 then score only
+  that one (`experiments/evaluate.py`). The policy runs on Styrmodul: a 32 + 32 network in integers in C
   (`firmware/policy/`), whose observation is computed by the same C from
   Styrmodul's own state during training; `rl/export.py` writes a trained
   model as that network, and the simulator can drive with it. Its score is
   set against the firmware's own driving on the same mazes
-  (`experiments/batch.py --policy`). (Decided 2026-12-12;
-  before, the policy replaced only the PID.)
+  (`experiments/batch.py --policy`).
 
 ## Layout
 
 ```
 mazesim/
-  params.py     measured parameters, each with its source (exists)
-  maze.py       maze generator (exists)
-  tracks.py     hand-built tracks by name: `test`, the comparison track, and `demo` (exists)
-  mazes.py      every maze by one name: test:N, val:N, track:NAME (exists)
-  geometry.py   rays and segments (exists)
-  robot.py      motion model and outline (exists)
-  sensors.py    IR and gyro in centimetres and degrees (exists)
-  raw.py        IR, gyro, tape as the hardware gives them to Sensormodul (exists)
-  firmware.py   ctypes wrapper of the firmware library (exists)
-  sim.py        the clock, run(), RunResult (exists)
-  walls.py      wall contact, touches, stuck (exists)
-  plot.py       a maze and a driven path as SVG (exists)
+  params.py     measured parameters, each with its source
+  maze.py       maze generator
+  tracks.py     hand-built tracks by name: `test`, the comparison track, and `demo`
+  mazes.py      every maze by one name: test:N, val:N, track:NAME
+  geometry.py   rays and segments
+  robot.py      motion model and outline
+  sensors.py    IR and gyro in metres and degrees, for the stand-in driver
+  raw.py        IR, gyro, tape as the hardware gives them to Sensormodul
+  firmware.py   ctypes wrapper of the firmware library
+  sim.py        the clock, run(), RunResult
+  walls.py      wall contact, touches, stuck
+  plot.py       a maze and a driven path as SVG
 firmware/
   vendor/       copy of the robot's logic and protocol
   sim_api.c     the layer Python calls
-  patches/      fixes not yet in the course repository, applied when building
+  patches/      our fixes, applied when building
+  policy/       the learned policy in integer C, as Styrmodul runs it
   Makefile, update.sh, README.md
 experiments/    drive_path.py, batch.py, view.py, test_track.py, runfile.py,
-                validate.py, evaluate.py, results_chart.py, network_figure.py (exist)
-rl/             env.py, train.py: Gymnasium environment and training (milestone 4)
+                validate.py, evaluate.py, results_chart.py, network_figure.py
+rl/             env.py, train.py, export.py: environment, training, export to C
 data/           measurements (see data/README.md)
 runs/           output, ignored by git
 tests/
 ```
-
-## Open decisions
-
-When decided, move it to [`decisions.md`](decisions.md).
-
-1. **Telemetry rate for validation.** The GUI receives 10 Hz. Enough for
-   positions (the video gives those), thin for turns. *Decide after the
-   first logged run* whether a faster log is needed.
