@@ -75,8 +75,11 @@ small bugs and room for improvement that we had not seen on the track:
 ## On the real track
 
 We have run the fixes and the network on the real robot, and it drove the
-track clearly faster than with the old firmware. We did not time those runs,
-so the numbers above are from the simulator.
+track clearly faster than with the old firmware. As expected when moving from
+simulation to reality, the gain was somewhat smaller than in the simulator.
+Some of the simulator's values are still estimates, and more measurements on
+the robot would close more of that gap. We did not time those runs, so the
+numbers above are from the simulator.
 
 ## Run it
 
