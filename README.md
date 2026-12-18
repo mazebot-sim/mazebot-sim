@@ -22,7 +22,7 @@ our firmware fixes and AI training, none.*
 | **AI / machine learning** | Reinforcement learning, PPO, neural networks, PyTorch, Stable-Baselines3, Gymnasium, domain randomisation |
 | **Embedded** | C, AVR ATmega1284P, fixed-point inference, PID control, state machines |
 | **Simulation** | Python, software-in-the-loop, system identification, sensor modelling, parallel runs on all cores |
-| **Ways of working** | Git, code review, CI with GitHub Actions, 156 automated tests |
+| **Ways of working** | Git, code review, CI with GitHub Actions, 157 automated tests |
 
 ## Results
 
@@ -49,13 +49,33 @@ The AI then improved the fixed firmware further (27.6 → 26.9 s).
 - **Domain randomisation:** speed, grip, sensor noise and gyro drift change
   in every run, so the network cannot rely on one exact robot.
 - **Fair evaluation:** separate mazes for training, validation and test.
-- **Embedded AI:** 1 698 weights in 3.4 KB of flash, with no floating point.
-  One step takes 13 ms of the robot's 25 ms control cycle, with the inner
-  loop in AVR assembly.
+
+### The network
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/network-dark.png">
+    <img src="docs/images/network.png" alt="The network: 17 inputs, two hidden layers of 32 neurons with tanh, and 2 outputs, every trained weight drawn as a line" width="900">
+  </picture>
+</p>
+
+*The trained network. Every line is one of its weights, blue positive and
+orange negative, stronger the larger it is.*
+
+- **Shape:** 17 inputs, two hidden layers of 32 neurons with tanh, and 2
+  outputs: a speed and a steering correction added to the PID's motor
+  commands.
+- **Small on purpose:** 1 698 weights, 3.4 KB of flash. A network twice as
+  wide needs about three times the computation and would not fit in the
+  robot's 25 ms control step.
+- **No floating point:** the weights are 16-bit integers (Q12), so the
+  robot computes exactly the same answers as the simulator.
+- **Fast enough:** one step takes 13 ms of the 25 ms on the 8 MHz
+  ATmega1284P, with the inner multiply loop in AVR assembly.
 
 ## The simulator
 
-<img src="docs/images/robot.png" alt="The robot" width="220" align="right">
+<img src="docs/images/robot.png" alt="The robot" width="150" align="right">
 
 - **Based on real measurements:** 34 of the model's values come from
   measurements on the robot. The rest are marked as estimates.
