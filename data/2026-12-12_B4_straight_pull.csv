@@ -1,5 +1,5 @@
 # B4: pull to one side with equal PWM, 3 m, forward
-# battery: not noted (not modelled, docs/decisions.md 2026-12-12)   floor: lab   load: none
+# battery: not noted (not modelled)   floor: lab   load: none
 # how: centre on a straight tape line, drive 3 m by hand; offset + to the left; heading change not read
 pwm,run,distance_m,offset_cm,heading_change_deg
 90,1,3.0,-26.0,

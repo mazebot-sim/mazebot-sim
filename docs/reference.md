@@ -1,7 +1,7 @@
 # Reference score
 
-The firmware's own driving, the score a learned policy has to beat
-(milestone 4). Maze seeds 1–100, 4×4 cells, one attempt each per run
+The firmware's own driving, the score the learned policy was measured
+against. Maze seeds 1–100, 4×4 cells, one attempt each per run
 profile, searching at PWM 90 (`SM_DEFAULT_SPEED`, what the robot drives
 when the GUI sends no speed); firmware from `firmware/vendor` with
 `firmware/patches` applied.
@@ -37,8 +37,8 @@ left side, still backing, swung the robot on past the corridor, and the
 faster profiles met the wall accelerating out of it. Safe then scored best
 (safe 99 % 15.22 s 0.26 touches, demon 90 % 19.42 s 1.44, super 80 % 20.63
 s 2.12), the touches costing demon 7.1 s of its 19.4. The value is a guess
-set so the turns end straight (`docs/decisions.md`); the ranking of the
-profiles hangs on it, so it is the first thing to measure. Rerun after any change to the
+set so the turns end straight; the ranking of the profiles hangs on it, so
+it is the value most worth measuring. Rerun after any change to the
 model or the firmware; the numbers are only comparable within one version.
 
 Since `firmware/patches/0002` (the finish line, 2026-12-12) the robot
@@ -174,8 +174,7 @@ and their mean score, mixed sizes; as measured 92 % 38.1 s and 86 % 51.5 s):
 
 ## README results
 
-The chart `docs/images/results.png` and the table below it (2026-12-16;
-the README shows demon alone, see below): the test mazes, values drawn,
+The table below (2026-12-16; the README shows demon alone, see below): the test mazes, values drawn,
 safe and demon, each firmware patch from 0004 on switched on in turn, then
 the learned policy (`runs/steady`, the checkpoint chosen per profile).
 
@@ -193,7 +192,7 @@ uv run python -m experiments.batch test --profiles safe --name readme_ai_safe \
     --policy runs/steady/checkpoints/model_1875000_steps.zip
 uv run python -m experiments.batch test --profiles demon --name readme_ai_demon \
     --policy runs/steady/checkpoints/model_4875000_steps.zip
-uv run python -m experiments.results_chart docs/images/results.png
+uv run python -m experiments.results_chart runs/results.png   # the table, and as a chart
 ```
 
 | | Score per attempt | Finished | Touches per finished | Way back |
@@ -238,8 +237,8 @@ uv run python -m experiments.view val:1280 --profile demon --speed 2 --fps 20 --
 ```
 
 The same with `--theme dark --save docs/images/before-after-dark.gif` makes
-the GIF for dark pages; `results_chart` writes `results-dark.png` beside
-`results.png`. The README picks its GIF by the reader's theme (`<picture>`).
+the GIF for dark pages. The README picks its images by the reader's theme
+(`<picture>`).
 
 The network figure (`docs/images/network.png` and `network-dark.png`) draws
 the chosen demon policy's own weights:

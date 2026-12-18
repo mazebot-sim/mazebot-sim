@@ -111,8 +111,8 @@ uv run python -m experiments.view val:1280 --profile demon --start lift
 ```
 
 More: [usage](docs/USAGE.md) · [design](docs/DESIGN.md) ·
-[decisions](docs/decisions.md) · [measurements](data/README.md) ·
-[firmware fixes](firmware/README.md)
+[measurements](data/README.md) · [firmware fixes](firmware/README.md) ·
+[all results](docs/reference.md)
 
 ## Authors
 

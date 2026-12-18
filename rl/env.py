@@ -32,7 +32,7 @@ by the same C code that would run there (policy_observe()), Q12 / 4096:
     11-15   the next move on the route back: straight, right, back, left, none
     16      run profile demon (else safe)
 
-Reward, the competition's score with the sign turned (docs/decisions.md):
+Reward, the competition's score with the sign turned:
 minus the timed way back in seconds, minus 5 for every wall touch over the
 whole attempt, minus SEARCH_TIME_WEIGHT per second of search. An attempt
 that does not finish costs FAIL_SCORE in all, as validation ranks it
@@ -65,7 +65,7 @@ SEARCH_TIME_WEIGHT = 0.05     # per second of search: not scored, only kept from
 # more than it had cost. Until 2026-12-14 it cost the rest of the 10 minutes
 # plus 100, about 650 s: 97 % of the spread of the returns came from the few
 # failures, mostly the firmware's own (stuck while searching), and the
-# seconds a policy saves were lost in it (docs/decisions.md).
+# seconds a policy saves were lost in it.
 FAIL_SCORE = 120.0            # s, as experiments/validate.py FAIL_SCORE
 FAIL_PENALTY = 20.0           # s: failing is never cheaper than going on
 COLS, ROWS = 4, 4              # an episode's maze unless sizes are given

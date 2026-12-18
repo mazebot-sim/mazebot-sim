@@ -1,7 +1,6 @@
 # Measurements
 
-Everything known about the real robot and the track, and what is still to be
-measured. `mazesim/params.py` holds the values the simulator uses; this file
+Everything known about the real robot and the track. `mazesim/params.py` holds the values the simulator uses; this file
 says where they come from.
 
 ## What we have
@@ -52,18 +51,16 @@ What the geometry of 2026-12-12 shows:
   The tape sensor is 24 cm ahead of the rear edge, and the firmware stopped
   `SM_LINE_TO_REAR_MM` (200 mm) after seeing the line, leaving the rear about
   4 cm short of it, plus the line's width, before roll-out and braking. The
-  simulator now runs 300 mm (`firmware/patches/0002`); the course repository
-  still has 200.
+  simulator runs 300 mm (`firmware/patches/0002`), as does the course
+  repository's branch `ai-policy`.
 
-## Still to measure
-
-Nothing: since 2026-12-12 every value is measured, derived or estimated
-(`docs/decisions.md`). Battery level is not modelled, and nothing is filmed.
+Every value is measured, derived or estimated. Battery level is not
+modelled, and nothing was filmed.
 
 ## Estimated instead of measured (2026-12-12)
 
-Decided 2026-12-12 (`docs/decisions.md`): these values stand in for the
-measurement. Each is marked as an estimate in `mazesim/params.py` or here.
+These values stand in for a measurement. Each is marked as an estimate in
+`mazesim/params.py` or here.
 
 | # | Estimate | How |
 |---|---|---|
@@ -118,25 +115,19 @@ out (A3, confirmed by the team 2026-12-13); the measured geometry, the IR sensor
 closer than 4 cm), and `sensor_lag` and `gyro_noise_deg`, which only the
 sensor model without the firmware uses.
 
-## Dropped (2026-12-12)
+## Not measured
 
 | # | Why |
 |---|---|
 | D1, D2 | The robot turns only on the spot (90° and 180°); `track_width_eff` stays a guess |
-| V2, C4, B7, V3 | Not needed for the simulator's purpose now |
-| V1, V4 | Nothing is filmed (decided 2026-12-12) |
+| V2, C4, B7, V3 | Not needed for the simulator |
+| V1, V4 | Nothing was filmed |
 | A4 | The object is not modelled |
 | B0, B5 | The battery is not modelled |
 
-**L1**: needed for level 1, the learned corridor steering. How to do each one
-is in [`PROTOCOL.md`](PROTOCOL.md); empty files to fill in are in
-[`templates/`](templates/).
-
 ## Files
 
-Name files by date and content, e.g. `2026-11-25_turn360.csv`. Videos are too
-large for git: put them in a GitHub Release or a shared folder and link them
-here.
+Named by date and content.
 
 | File | Date | What, and how it was measured | Used for |
 |---|---|---|---|

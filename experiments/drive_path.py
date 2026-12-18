@@ -1,10 +1,10 @@
 """Drives the robot along the shortest route to the goal of a random maze,
 with the simulator's motion model and wall contact, and draws the result.
 
-A stand-in driver until the firmware is in the loop (milestone 2): it knows
-the robot's true position, turns on the spot at every corner and steers on
-heading between them. It shows that a commanded path can be driven and that
-wall touches are reported (milestone 1).
+A stand-in driver from before the firmware was in the loop: it knows the
+robot's true position, turns on the spot at every corner and steers on
+heading between them. The tests use it to check the motion model and that
+wall touches are reported.
 
     uv run python -m experiments.drive_path --cols 6 --rows 4 --seed 3
 """
