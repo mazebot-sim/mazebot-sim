@@ -153,5 +153,12 @@ To try it on the robot, in the course repository's Styrmodul:
   so the PID stays;
 - set `policy_drives` while the policy drives (`patches/0003`), so demon's
   active wall brake does not fight the policy's speed;
-- measure how long one policy step takes: estimated from the compiled code
-  at about 90 000 cycles, some 11 ms of the 25 ms step at 8 MHz.
+- one tick with the policy takes at most 104 000 cycles, 13.0 ms of the
+  25 ms step at 8 MHz (1.1 ms without), counted in simavr. The multiply
+  loop is AVR assembly in `policy.c`: in C, avr-gcc took 23 ms. On a
+  laptop the C loop runs, and the answers are the same integers (2000
+  observations checked on both).
+
+All of this is done in the course repository's branch `ai-policy`
+(2026-12-17): patches 0001-0007 and the policy in Styrmodul, with the
+network from `runs/steady/best_demon.zip`, driving in demon only.

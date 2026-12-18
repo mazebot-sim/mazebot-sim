@@ -201,7 +201,7 @@ score is set against the firmware's own on the same mazes.
       the C network
 - [ ] On the robot (the team's call): the policy in Styrmodul, switched on
       by a run profile with the PID kept, and one policy step timed
-      (estimated 11 ms of 25; `firmware/README.md`)
+      (13.0 ms of 25, measured in simavr; in the course repository's branch `ai-policy`, `firmware/README.md`)
 
 ### 5. Write-up
 

@@ -102,12 +102,63 @@ void policy_observe(const policy_input_t *in, policy_memory_t *m, int16_t obs[PO
  * once; rl/export.py refuses weights whose sum could leave int32. w and b
  * point into the network, which is in flash on the robot: read through
  * POLICY_READ, never copied into a parameter first. */
+#ifdef __AVR__
+/* acc + the sum of w[j] * in[j] for j < n (n > 0), w in flash: the loop
+ * below in AVR assembly, the signed 16 x 16 -> 32 multiply of Atmel's
+ * application note AVR201. The same integers as the C loop, about three
+ * times faster: in C, avr-gcc spends some 100 cycles on each product, and
+ * one network step took 23 of Styrmodul's 25 ms at 8 MHz. */
+static int32_t dot_flash(const int16_t *w, const int16_t *in, uint8_t n, int32_t acc)
+{
+    uint8_t wl, wh, xl, xh, zero;
+    uint32_t p;
+    __asm__ volatile(
+        "clr %[zero]"               "\n\t"
+        "1:"                        "\n\t"
+        "lpm %[wl], Z+"             "\n\t"
+        "lpm %[wh], Z+"             "\n\t"
+        "ld %[xl], X+"              "\n\t"
+        "ld %[xh], X+"              "\n\t"
+        "muls %[wh], %[xh]"         "\n\t"    /* high * high, signed */
+        "movw %C[p], r0"            "\n\t"
+        "mul %[wl], %[xl]"          "\n\t"    /* low * low */
+        "movw %A[p], r0"            "\n\t"
+        "mulsu %[wh], %[xl]"        "\n\t"    /* high (signed) * low */
+        "sbc %D[p], %[zero]"        "\n\t"
+        "add %B[p], r0"             "\n\t"
+        "adc %C[p], r1"             "\n\t"
+        "adc %D[p], %[zero]"        "\n\t"
+        "mulsu %[xh], %[wl]"        "\n\t"    /* low * high (signed) */
+        "sbc %D[p], %[zero]"        "\n\t"
+        "add %B[p], r0"             "\n\t"
+        "adc %C[p], r1"             "\n\t"
+        "adc %D[p], %[zero]"        "\n\t"
+        "add %A[acc], %A[p]"        "\n\t"
+        "adc %B[acc], %B[p]"        "\n\t"
+        "adc %C[acc], %C[p]"        "\n\t"
+        "adc %D[acc], %D[p]"        "\n\t"
+        "dec %[n]"                  "\n\t"
+        "brne 1b"                   "\n\t"
+        "clr r1"                    "\n\t"    /* avr-gcc's zero register */
+        : [acc] "+r"(acc), [n] "+r"(n), [w] "+z"(w), [x] "+x"(in),
+          [wl] "=&a"(wl), [wh] "=&a"(wh), [xl] "=&a"(xl), [xh] "=&a"(xh),
+          [p] "=&r"(p), [zero] "=&r"(zero)
+        :
+        : "r0", "memory");
+    return acc;
+}
+#endif
+
 static int32_t neuron(const int16_t *w, const int16_t *b, const int16_t *in, uint8_t n)
 {
     int32_t acc = (int32_t)POLICY_READ(*b) << 12;
+#ifdef __AVR__
+    acc = dot_flash(w, in, n, acc);
+#else
     for (uint8_t j = 0; j < n; j++) {
         acc += (int32_t)POLICY_READ(w[j]) * in[j];
     }
+#endif
     return (acc + (1L << 11)) >> 12;
 }
 

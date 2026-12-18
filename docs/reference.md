@@ -240,3 +240,10 @@ uv run python -m experiments.view val:1280 --profile demon --speed 2 --fps 20 --
 The same with `--theme dark --save docs/images/before-after-dark.gif` makes
 the GIF for dark pages; `results_chart` writes `results-dark.png` beside
 `results.png`. The README picks its GIF by the reader's theme (`<picture>`).
+
+The network figure (`docs/images/network.png` and `network-dark.png`) draws
+the chosen demon policy's own weights:
+
+```
+uv run python -m experiments.network_figure runs/steady/best_demon.zip docs/images/network.png
+```
