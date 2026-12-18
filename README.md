@@ -3,7 +3,7 @@
 **We trained a neural network with reinforcement learning (PPO) to help a
 real maze robot drive faster. The training runs in a simulator we built from
 measurements on the robot, with the robot's own C firmware in the loop. The
-network is exported to integer-only C, built to run on the robot's 8-bit
+network is exported to integer-only C and runs on the robot's 8-bit
 microcontroller.**
 
 <p align="center">
